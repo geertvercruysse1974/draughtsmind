@@ -91,6 +91,16 @@ aside label select{min-width:0;flex:0 1 auto}
 /* four columns on a laptop screen: the side columns get narrower before anything drops below */
 @media (min-width:1200px) and (max-width:1519px){main{gap:14px}aside{width:270px}#movesBox{width:240px}#listBox{width:240px}#movesBox #moves{grid-template-columns:2.2em minmax(0,1fr) minmax(0,1.2fr);column-gap:6px}
   #left{width:min(74vh,600px,calc(100vw - 840px))}}
+#account{margin-top:8px;font-size:13px;overflow-wrap:anywhere}#account p{margin:8px 0 2px}#account label{display:block}
+#loginForm input{display:block;width:100%;margin-bottom:6px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid #777;border-radius:8px;padding:6px 8px}
+#loginForm[hidden],#who[hidden],#loginOpen[hidden]{display:none}#cloudMsg{color:var(--mute);margin-top:4px}
+/* students: no engine, no editing tools */
+body.student #whyBox,body.student #meter,body.student #scale,body.student #pasteBtn,body.student #gamesBox details,
+body.student #saveGame,body.student #dropLine,body.student aside section:not(#gamesBox) .row,
+body.student aside section:not(#gamesBox):not(:nth-of-type(2)),
+body.student aside label:has(#mode),body.student aside label:has(#level),body.student aside label:has(#help),
+body.student aside label:has(#touch),body.student aside label:has(#diag){display:none}
+body.student #comment:placeholder-shown{display:none}
 </style>
 </head>
 <body>
@@ -166,11 +176,22 @@ aside label select{min-width:0;flex:0 1 auto}
 </aside>
 <section id="movesBox"><strong>Moves</strong><div id="moves"></div></section>
 <section id="listBox"><strong>Games</strong>
+  <div id="account">
+    <button id="loginOpen">Log in</button>
+    <form id="loginForm" hidden>
+      <input id="email" type="email" placeholder="Email" autocomplete="username" required aria-label="Email">
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password" required aria-label="Password">
+      <button type="submit">Log in</button>
+    </form>
+    <div id="who" hidden><span id="whoName"></span> <button id="logout">Log out</button></div>
+    <div id="cloudMsg" role="status"></div>
+    <div id="shareBox"></div>
+  </div>
   <select id="period" aria-label="Which games to list"><option value="all">All games</option><option value="day">Last day played</option></select>
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 62</footer>
+<footer>Version 63</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -1385,7 +1406,7 @@ function goNode(node) {
   sel = null; steps = []; hint = null; analysedKey = '';
   const box = $('comment');
   box.hidden = false; box.value = node.comment;
-  box.placeholder = node.parent ? 'Your text for move ' + node.text : 'Your text for the start of the game';
+  box.placeholder = isStudent() ? ' ' : node.parent ? 'Your text for move ' + node.text : 'Your text for the start of the game';
   checkEnd(); render();
   $('ply').textContent = plyLabel(g, node);
   $('dropLine').disabled = !node.parent || (onMainLine(node) && node.depth <= g.mainLength);
@@ -1657,8 +1678,191 @@ $('board').addEventListener('click', e => { if (e.target.matches('.sq:not(.dark)
 /* saved games are read once all the code they need is in place */
 /* one stored entry per game: joining them would run games without headers into each other */
 try { JSON.parse(localStorage.getItem('draughts-games') || '[]').forEach(addGames); } catch (e) {}
+/* ----- logins and shared games (Supabase) -----
+   The publishable key is meant to be public: the database rules in setup.sql decide who sees what. */
+const SB = 'https://gjtemnfyswwvvdnugozv.supabase.co', SB_KEY = 'sb_publishable_EeC5HAk8cvNJlsDVc-0Waw_C0e_BQPo';
+const readStore = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const writeStore = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let session = readStore('draughts-session', null);
+let students = [], shares = [], links = readStore('draughts-cloud', {});   // links: game -> {id, pdn as last saved online}
+const studentLink = new URLSearchParams(location.search).has('student');
+const isStudent = () => session ? !session.teacher : studentLink;
+const isTeacher = () => !!session?.teacher;
+const cloudMsg = t => { $('cloudMsg').textContent = t || ''; };
+function keepSession(s) {
+  session = s;
+  if (s) writeStore('draughts-session', s); else try { localStorage.removeItem('draughts-session'); } catch (e) {}
+}
+async function authCall(grant, body) {
+  const r = await fetch(SB + '/auth/v1/token?grant_type=' + grant, {method: 'POST', headers: {apikey: SB_KEY, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error_description || d.msg || d.message || 'Login failed (' + r.status + ').'), {status: r.status});
+  return {access: d.access_token, refresh: d.refresh_token, until: Date.now() + d.expires_in * 1000, id: d.user.id, email: d.user.email, teacher: session?.teacher};
+}
+let refreshing = null;
+async function api(path, method = 'GET', body) {
+  if (!session) throw new Error('Not logged in.');
+  if (Date.now() > session.until - 60000) {
+    refreshing = refreshing || authCall('refresh_token', {refresh_token: session.refresh}).then(keepSession)
+      .catch(e => { if (e.status === 400 || e.status === 401) { keepSession(null); location.reload(); } throw e; })
+      .finally(() => { refreshing = null; });
+    await refreshing;
+  }
+  const headers = {apikey: SB_KEY, Authorization: 'Bearer ' + session.access, 'Content-Type': 'application/json'};
+  if (method === 'POST') headers.Prefer = 'return=representation';
+  const r = await fetch(SB + '/rest/v1/' + path, {method, headers, body: body && JSON.stringify(body)});
+  const text = await r.text(), d = text ? JSON.parse(text) : null;
+  if (!r.ok) throw new Error(d?.message || 'Supabase answered ' + r.status + '.');
+  return d;
+}
+
+/* ----- what a student may do: look, step through, try moves. No engine, nothing saved. ----- */
+const ownStore = storeGames, ownOpen = openGame, ownAnalyse = analysePosition, ownAdd = addGames, ownPaste = pasteGame, ownList = listGames;
+storeGames = () => { if (isStudent()) return; ownStore(); if (isTeacher()) saveSoon(); };
+addGames = text => isStudent() ? 0 : ownAdd(text);
+pasteGame = text => isStudent() ? false : ownPaste(text);
+analysePosition = () => {
+  if (!isStudent()) return ownAnalyse();
+  if (analystWorker) { analystWorker.terminate(); analystWorker = null; }
+  analysedKey = '';
+};
+openGame = index => {
+  /* a student always gets the game as the teacher saved it, without his own earlier tries */
+  if (isStudent() && games[index].source) games[index] = {...parseGame(games[index].source), source: games[index].source};
+  ownOpen(index); showShare();
+};
+listGames = () => {
+  ownList();
+  if (isStudent() && !games.length) $('gameList').textContent = session ? 'No games shared with you yet.' : 'Log in to see your games.';
+  if (isTeacher()) {
+    const shown = [...$('gameList').querySelectorAll('button')], newest = games.map(day).sort().pop();
+    games.filter(g => $('period').value !== 'day' || !newest || day(g) === newest)
+      .forEach((g, i) => { if (shares.some(s => s.game_id === links[identity(g)]?.id)) shown[i].textContent += ' · shared'; });
+  }
+  showShare();
+};
+
+/* ----- teacher: keep shared games up to date, and choose who sees what ----- */
+let saveTimer = null, saving = Promise.resolve();
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1200); }
+function saveNow() {
+  clearTimeout(saveTimer);
+  saving = saving.then(async () => {
+    for (const g of games) {
+      const link = links[identity(g)], pdn = fileText(g);
+      if (!link || link.pdn === pdn) continue;
+      await api('games?id=eq.' + link.id, 'PATCH', {pdn, updated_at: new Date().toISOString()});
+      link.pdn = pdn; writeStore('draughts-cloud', links); cloudMsg('Shared game updated.');
+    }
+  }).catch(e => cloudMsg('Not saved online: ' + e.message));
+  return saving;
+}
+async function loadTeacher() {
+  const [rows, sh, people] = await Promise.all([api('games?select=id,pdn'), api('shares?select=game_id,student_id'),
+                                                api('profiles?select=id,email&is_teacher=eq.false&order=email')]);
+  shares = sh; students = people;
+  const open = review && games[review.index];
+  for (const row of rows) {
+    const online = parseGame(row.pdn), key = identity(online), i = games.findIndex(g => identity(g) === key);
+    const link = links[key];
+    let pdn = row.pdn;
+    if (i < 0) games.push(online);
+    else if (!link) merge(games[i].root, online.root);                    // first meeting: keep both sets of notes
+    else if (fileText(games[i]) === link.pdn && games[i] !== open) games[i] = online;   // changed elsewhere
+    links[key] = {id: row.id, pdn};
+  }
+  for (const key in links) if (!rows.some(r => r.id === links[key].id)) delete links[key];
+  games.sort((a, c) => when(c).localeCompare(when(a)));
+  if (open) review.index = games.indexOf(open);
+  writeStore('draughts-cloud', links);
+  ownStore(); listGames(); await saveNow();
+}
+async function setShare(game, student, on) {
+  const key = identity(game);
+  if (on) {
+    if (!links[key]) {
+      const pdn = fileText(game), [row] = await api('games', 'POST', {pdn});
+      links[key] = {id: row.id, pdn};
+    }
+    await api('shares', 'POST', {game_id: links[key].id, student_id: student});
+    shares.push({game_id: links[key].id, student_id: student});
+  } else if (links[key]) {
+    const id = links[key].id;
+    await api('shares?game_id=eq.' + id + '&student_id=eq.' + student, 'DELETE');
+    shares = shares.filter(s => !(s.game_id === id && s.student_id === student));
+    if (!shares.some(s => s.game_id === id)) { await api('games?id=eq.' + id, 'DELETE'); delete links[key]; }   // only shared games stay online
+  }
+  writeStore('draughts-cloud', links);
+}
+function showShare() {
+  const box = $('shareBox'); box.innerHTML = '';
+  if (!isTeacher()) return;
+  const add = t => { const p = document.createElement('p'); p.textContent = t; box.appendChild(p); };
+  if (!review) return add('Open a game to share it.');
+  if (!students.length) return add('No student logins yet.');
+  add('Share the open game with:');
+  const game = games[review.index];
+  for (const s of students) {
+    const label = document.createElement('label'), tick = document.createElement('input');
+    tick.type = 'checkbox'; tick.checked = shares.some(x => x.student_id === s.id && x.game_id === links[identity(game)]?.id);
+    tick.onchange = async () => {
+      tick.disabled = true;
+      try { await setShare(game, s.id, tick.checked); cloudMsg(tick.checked ? 'Shared with ' + s.email + '.' : 'No longer shared with ' + s.email + '.'); }
+      catch (e) { cloudMsg('That did not work: ' + e.message); }
+      listGames();
+    };
+    label.append(tick, ' ' + s.email); box.appendChild(label);
+  }
+}
+
+/* ----- account box ----- */
+function showAccount() {
+  document.body.classList.toggle('student', isStudent());
+  $('loginForm').hidden = true;
+  $('loginOpen').hidden = !!session;
+  $('who').hidden = !session;
+  $('whoName').textContent = session ? session.email + (session.teacher ? ' (teacher)' : ' (student)') : '';
+  $('comment').readOnly = isStudent();
+  if (isStudent()) $('mode').value = '0';
+}
+async function loadCloud() {
+  try {
+    if (isTeacher()) await loadTeacher();
+    else {
+      const rows = await api('games?select=pdn');
+      closeReview();
+      games = rows.map(r => ({...parseGame(r.pdn), source: r.pdn})).sort((a, c) => when(c).localeCompare(when(a)));
+      listGames(); newGame();
+    }
+    cloudMsg('');
+  } catch (e) { cloudMsg('Could not reach your games: ' + e.message); }
+}
+$('loginOpen').onclick = () => { $('loginForm').hidden = false; $('loginOpen').hidden = true; $('email').focus(); };
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  cloudMsg('Logging in…');
+  try {
+    const s = await authCall('password', {email: $('email').value.trim(), password: $('password').value});
+    s.teacher = false; keepSession(s);
+    const [me] = await api('profiles?select=is_teacher&id=eq.' + s.id);
+    session.teacher = !!me?.is_teacher; keepSession(session);
+    $('password').value = '';
+    cancelAI(); closeReview(); showAccount();
+    if (isStudent()) { games = []; newGame(); }
+    listGames(); await loadCloud();
+  } catch (err) { keepSession(null); showAccount(); cloudMsg(err.message); }
+};
+$('logout').onclick = async () => {
+  if (isTeacher()) await saveNow();
+  try { await fetch(SB + '/auth/v1/logout?scope=local', {method: 'POST', headers: {apikey: SB_KEY, Authorization: 'Bearer ' + session.access}}); } catch (e) {}
+  keepSession(null);
+  location.reload();          // brings back this browser's own games
+};
+showAccount();
+if (isStudent()) games = [];
 listGames();
 newGame();
+if (session) loadCloud();
 </script>
 </body>
 </html>
