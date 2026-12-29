@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DraughtsMind · International Draughts</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%228%22%20fill%3D%22%233d2716%22/%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%23ead9b5%22/%3E%3Crect%20x%3D%2218%22%20y%3D%224%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%237a4f30%22/%3E%3Crect%20x%3D%2232%22%20y%3D%224%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%23ead9b5%22/%3E%3Crect%20x%3D%2246%22%20y%3D%224%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%237a4f30%22/%3E%3Crect%20x%3D%224%22%20y%3D%2218%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%237a4f30%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2218%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%23ead9b5%22/%3E%3Crect%20x%3D%2232%22%20y%3D%2218%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%237a4f30%22/%3E%3Crect%20x%3D%2246%22%20y%3D%2218%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%23ead9b5%22/%3E%3Crect%20x%3D%224%22%20y%3D%2232%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%23ead9b5%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2232%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%237a4f30%22/%3E%3Crect%20x%3D%2232%22%20y%3D%2232%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%23ead9b5%22/%3E%3Crect%20x%3D%2246%22%20y%3D%2232%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%237a4f30%22/%3E%3Crect%20x%3D%224%22%20y%3D%2246%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%237a4f30%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2246%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%23ead9b5%22/%3E%3Crect%20x%3D%2232%22%20y%3D%2246%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%237a4f30%22/%3E%3Crect%20x%3D%2246%22%20y%3D%2246%22%20width%3D%2214%22%20height%3D%2214%22%20fill%3D%22%23ead9b5%22/%3E%3C/svg%3E">
+<style>
+:root{--bg:#1f2421;--panel:#2b322e;--ink:#eee9dd;--mute:#a9b0a6;--light:#ead9b5;--dark:#7a4f30;--accent:#f2c14e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;align-items:flex-start;padding:16px}
+#left{width:min(96vw,74vh,600px);display:flex;flex-direction:column;gap:10px}
+#boardWrap{display:flex;gap:4px}
+#scale{position:relative;width:34px;flex:none;font:600 12px system-ui;font-variant-numeric:tabular-nums}
+#value{position:absolute;right:0;top:50%;transform:translateY(-50%);background:var(--accent);color:#222;border-radius:4px;padding:1px 4px;transition:top .6s}
+#whyBox{height:176px;overflow:auto;padding:8px 12px}
+#comment{display:block;margin-top:8px;width:100%;resize:vertical;font:inherit;color:var(--ink);background:var(--bg);border:1px solid #777;border-radius:8px;padding:6px 8px}
+#comment[hidden]{display:none}
+#board{flex:1}
+#meter{position:relative;width:16px;flex:none;background:#111;border:1px solid #777;border-radius:5px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+#meterWhite{background:#f3eee0;height:50%;transition:height .6s}
+#meter i{position:absolute;z-index:1;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:var(--accent)}
+#meter.flip{justify-content:flex-start}
+#verdict{font-weight:600}
+#why p,#reason p{margin:3px 0}
+#board{container-type:inline-size;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);aspect-ratio:1;border:8px solid #3d2716;border-radius:6px;touch-action:manipulation}
+.sq{position:relative;background:var(--light);border:0;padding:0;min-width:0;min-height:0}
+.sq.dark{background:var(--dark);cursor:pointer}
+.sq.dark:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.num{position:absolute;left:1px;top:1px;line-height:1;font-size:clamp(7px,1.45cqw,10px);color:#f3e3c3;pointer-events:none;z-index:2;text-shadow:0 0 3px #000}
+.no-numbers .num{display:none}
+.pc{position:absolute;inset:14%;border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.pc.w{background:radial-gradient(circle at 35% 30%,#fff,#e9e2d0 60%,#c3b99f);box-shadow:0 3px 0 #99907a,0 5px 6px #0007}
+.pc.b{background:radial-gradient(circle at 35% 30%,#666,#2a2a2a 60%,#111);box-shadow:0 3px 0 #000,0 5px 6px #0007}
+.pc::after{content:"";position:absolute;inset:16%;border-radius:50%;border:2px solid #8886}
+.pc svg{width:58%;fill:#d4a017;stroke:#6b4e00;stroke-width:.6;z-index:1}
+.pc.ghost{opacity:.3}
+.last{box-shadow:inset 0 0 0 100px #f2c14e33}
+.movable{box-shadow:inset 0 0 0 3px #f2c14e99}
+.sel{box-shadow:inset 0 0 0 4px var(--accent)}
+.target::before{content:"";position:absolute;inset:36%;border-radius:50%;background:#7ee08a;box-shadow:0 0 0 3px #0005}
+.final::before{content:"";position:absolute;inset:30%;border-radius:50%;border:4px dashed #7ee08a}
+.hint{box-shadow:inset 0 0 0 5px #5cc8ff}
+aside{width:min(96vw,340px);display:flex;flex-direction:column;gap:12px}
+section{background:var(--panel);border-radius:10px;padding:12px}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:5px 0}
+select,button,textarea{font:inherit;color:var(--ink);background:#3a433e;border:1px solid #58635c;border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+#status{font-size:17px;font-weight:600}
+#info{color:var(--mute);font-size:13px;line-height:1.3}
+#moves{max-height:190px;overflow:auto;display:grid;grid-template-columns:3em minmax(0,1fr) minmax(0,1fr);gap:2px 8px;font-variant-numeric:tabular-nums}
+textarea{width:100%;height:80px;font:12px monospace}
+summary{cursor:pointer}
+#offer{display:none;margin-top:8px}
+[hidden]{display:none!important}
+#gameList{max-height:calc(100vh - 130px);overflow:auto;display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:13px}
+#gameList button{text-align:left;white-space:pre-line;flex:none}#gameList button[aria-pressed="true"]{background:var(--accent);color:#222}
+#nav{margin-bottom:8px}#pasteBtn{margin-bottom:8px}#gamesBox.drop{outline:3px dashed var(--accent);outline-offset:-3px}a{color:var(--accent)}.help{font-size:13px;margin:6px 0}input[type=file]{max-width:100%;margin-bottom:6px}
+#moves span.jump{cursor:pointer}#moves span.now{color:var(--accent);font-weight:700}
+#moves .side{grid-column:1/-1;min-width:0;color:var(--mute);font-style:italic;padding-left:12px;border-left:2px solid var(--mute);line-height:1.6}
+#moves .side span{white-space:nowrap}#moves .side span.words{white-space:normal;color:var(--ink);font-style:normal}
+#moves .words{overflow-wrap:anywhere}#moves .row-words{grid-column:1/-1;min-width:0;line-height:1.5;padding-left:12px}#moves .side span.now{color:var(--accent)}
+#why button{padding:2px 8px}
+#palette button[aria-pressed="true"]{background:var(--accent);color:#222;border-color:var(--accent)}
+#count{margin:8px 0;color:var(--mute)}
+@media (max-width:600px){
+main{padding:8px 3px}#left{width:100%}#boardWrap{gap:2px}#scale{width:28px;font-size:10px}#meter{width:9px}
+#board{border-width:3px}.pc{inset:17%}.num{left:0;top:0;font-size:6px;text-shadow:none}
+}
+header{display:flex;align-items:center;gap:10px}header svg{width:40px;height:40px}header h1{margin:0;font-size:22px;line-height:1.1;color:var(--accent)}header span{font-size:12px;color:var(--mute)}
+#turn{margin-left:auto;text-align:right;min-width:0;line-height:1.3}#turn span{font-size:13px;color:var(--ink)}#turn .row{justify-content:flex-end}
+header{min-height:52px}
+footer{text-align:center;font-size:12px;color:var(--mute);padding:0 0 10px}
+main{justify-content:flex-start}
+aside{width:min(96vw,310px)}
+#movesBox{width:min(96vw,270px)}
+#movesBox #moves{max-height:calc(100vh - 90px);margin-top:8px;align-content:start}
+@media (max-width:600px){main{justify-content:center}#movesBox #moves{max-height:240px}}
+aside label select{min-width:0;flex:0 1 auto}
+#left{width:min(96vw,68vh,600px);gap:6px}
+.plate{display:flex;align-items:center;gap:8px;margin-left:54px;padding:4px 10px;background:var(--panel);border-radius:6px}
+.plate i{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid #999}
+.plate .who{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plate .elo{color:var(--mute);font-size:13px}.plate .score{margin-left:auto;font-size:18px;color:var(--accent)}
+@media (max-width:600px){#left{width:100%}.plate{margin-left:39px}}
+#board{position:relative}#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+#listBox{width:min(96vw,280px)}#listBox select{display:block;margin-top:8px;width:100%}
+@media (max-width:600px){#gameList{max-height:300px}}
+/* four columns on a laptop screen: the side columns get narrower before anything drops below */
+@media (min-width:1200px) and (max-width:1519px){main{gap:14px}aside{width:270px}#movesBox{width:240px}#listBox{width:240px}#movesBox #moves{grid-template-columns:2.2em minmax(0,1fr) minmax(0,1.2fr);column-gap:6px}
+  #left{width:min(74vh,600px,calc(100vw - 840px))}}
+</style>
+</head>
+<body>
+<main>
+<div id="left">
+<header><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#3d2716"/><rect x="4" y="4" width="14" height="14" fill="#ead9b5"/><rect x="18" y="4" width="14" height="14" fill="#7a4f30"/><rect x="32" y="4" width="14" height="14" fill="#ead9b5"/><rect x="46" y="4" width="14" height="14" fill="#7a4f30"/><rect x="4" y="18" width="14" height="14" fill="#7a4f30"/><rect x="18" y="18" width="14" height="14" fill="#ead9b5"/><rect x="32" y="18" width="14" height="14" fill="#7a4f30"/><rect x="46" y="18" width="14" height="14" fill="#ead9b5"/><rect x="4" y="32" width="14" height="14" fill="#ead9b5"/><rect x="18" y="32" width="14" height="14" fill="#7a4f30"/><rect x="32" y="32" width="14" height="14" fill="#ead9b5"/><rect x="46" y="32" width="14" height="14" fill="#7a4f30"/><rect x="4" y="46" width="14" height="14" fill="#7a4f30"/><rect x="18" y="46" width="14" height="14" fill="#ead9b5"/><rect x="32" y="46" width="14" height="14" fill="#7a4f30"/><rect x="46" y="46" width="14" height="14" fill="#ead9b5"/></svg><div><h1>DraughtsMind</h1><span>International draughts 10×10</span></div>
+<div id="turn"><div id="status" aria-live="polite"></div><div id="info"></div>
+  <div id="offer" class="row"><span id="offerText"></span><button id="offerYes">Accept draw</button><button id="offerNo">Decline</button></div></div></header>
+<div class="plate" id="plateTop"><i></i><span class="who"></span><span class="elo"></span><b class="score"></b></div>
+<div id="boardWrap">
+  <div id="scale"><span id="value">0.0</span></div>
+  <div id="meter" role="img" aria-label="Advantage"><div id="meterWhite"></div><i></i></div>
+  <div id="board" role="grid" aria-label="Draughts board"></div>
+</div>
+<div class="plate" id="plateBottom"><i></i><span class="who"></span><span class="elo"></span><b class="score"></b></div>
+<section id="whyBox">
+  <div id="verdict"></div>
+  <div id="reason"></div>
+  <div id="why">The computer's plan appears here.</div>
+</section>
+</div>
+<aside>
+  <section id="gamesBox">
+    <button id="pasteBtn">Paste game</button>
+    <div id="nav" hidden>
+      <div class="row"><button id="first" aria-label="Start">⏮</button><button id="prev" aria-label="Previous move">◀</button>
+        <button id="next" aria-label="Next move">▶</button><button id="lastMove" aria-label="End">⏭</button><button id="saveGame">Save file</button><button id="dropLine">Delete from here</button><button id="exitReview">Close game</button></div>
+      <div id="ply"></div>
+    </div>
+    <textarea id="comment" rows="4" hidden aria-label="Your comment on this move"></textarea>
+    <details><summary>Add games</summary>
+      <p class="help">Save your games from <a href="https://www.playok.com/en/stat.phtml?u=oceane1950&amp;g=cp&amp;sk=2" target="_blank" rel="noopener">PlayOK</a>, then drag the files onto this page, choose them here or paste the text.</p>
+      <input type="file" id="gameFiles" accept=".pdn,.txt" multiple aria-label="Game files">
+      <textarea id="gameText" placeholder="Paste one or more games" aria-label="Game text"></textarea>
+      <div class="row"><button id="addGames">Add pasted games</button><button id="clearGames">Remove all</button></div>
+      <div id="addMsg" class="help" role="status"></div>
+    </details>
+  </section>
+  <section>
+    <label>Opponent <select id="mode"><option value="1">Computer (you play White)</option><option value="-1">Computer (you play Black)</option><option value="0">Two players</option></select></label>
+    <label>Level <select id="level"></select></label>
+    <label>Square numbers 1–50 <input type="checkbox" id="numbers"></label>
+    <label>Show movable pieces and targets <input type="checkbox" id="help"></label>
+    <label>Flip board <input type="checkbox" id="flip"></label>
+    <label>Tournament touch-move <input type="checkbox" id="touch"></label>
+    <label>Long-diagonal limit (art. 6.3) <input type="checkbox" id="diag" checked></label>
+    <div class="row">
+      <button id="new">New game</button><button id="undo">Undo</button><button id="hintBtn">Hint</button>
+      <button id="drawBtn">Offer draw</button><button id="resign">Resign</button>
+    </div>
+  </section>
+  <section>
+    <button id="editStart">Set up a position</button>
+    <div id="editor" hidden>
+      <div class="row" id="palette" role="group" aria-label="Piece to place">
+        <button data-p="1">White piece</button><button data-p="2">White king</button>
+        <button data-p="-1">Black piece</button><button data-p="-2">Black king</button>
+        <button data-p="0">Eraser</button>
+      </div>
+      <div id="count"></div>
+      <label>Side to move <select id="editSide"><option value="1">White</option><option value="-1">Black</option></select></label>
+      <div class="row"><button id="editClear">Empty board</button><button id="editInitial">Starting position</button></div>
+      <div class="row" style="margin-top:8px"><button id="editPlay">Play from here</button><button id="editCancel">Cancel</button></div>
+    </div>
+  </section>
+  <section>
+    <details><summary>Save, load and set up positions</summary>
+      <div class="row" style="margin:8px 0"><button id="save">Save in browser</button><button id="load">Load saved</button><button id="download">Download .pdn</button></div>
+      <textarea id="pdn" placeholder="Paste a PDN game, or a position such as W:WK46,31:B1-5" aria-label="PDN or position"></textarea>
+      <div class="row"><button id="import">Load from text</button><button id="export">Show current game</button></div>
+    </details>
+  </section>
+</aside>
+<section id="movesBox"><strong>Moves</strong><div id="moves"></div></section>
+<section id="listBox"><strong>Games</strong>
+  <select id="period" aria-label="Which games to list"><option value="all">All games</option><option value="day">Last day played</option></select>
+  <div id="gameList"></div>
+</section>
+</main>
+<footer>Version 62</footer>
+<script id="engine">
+/* ===== Rules engine + minimax (shared by the page and the AI worker) =====
+   Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
+   Pieces: 1 white man, 2 white king, -1 black man, -2 black king. side: 1 white, -1 black. */
+const DR = [-1,-1,1,1], DC = [-1,1,-1,1];
+const RC = [], SQ = [];
+for (let r = 0; r < 10; r++) SQ.push(new Array(10).fill(-1));
+for (let s = 0; s < 50; s++) { const r = Math.floor(s/5), c = 2*(s%5) + (r%2 ? 0 : 1); RC.push([r,c]); SQ[r][c] = s; }
+const RAY = RC.map(([r,c]) => [0,1,2,3].map(d => {
+  const out = []; let y = r+DR[d], x = c+DC[d];
+  while (y >= 0 && y < 10 && x >= 0 && x < 10) { out.push(SQ[y][x]); y += DR[d]; x += DC[d]; }
+  return out;
+}));
+const LONG_DIAGONAL = [45,40,36,31,27,22,18,13,9,4];
+
+function startBoard() { const b = new Array(50).fill(0); for (let i = 0; i < 20; i++) b[i] = -1; for (let i = 30; i < 50; i++) b[i] = 1; return b; }
+const promoRow = (side, s) => side === 1 ? s < 5 : s >= 45;
+
+/* All maximal capture sequences of the piece on `from`. Captured pieces stay on the board (and block)
+   until the move ends; none may be jumped twice; empty squares may be crossed repeatedly. */
+function capturesFrom(b, from, best, out) {
+  const p = b[from], king = p === 2 || p === -2, side = p > 0 ? 1 : -1;
+  const path = [], caps = [], taken = new Uint8Array(50);
+  b[from] = 0;
+  (function go(s) {
+    let extended = false;
+    for (let d = 0; d < 4; d++) {
+      const ray = RAY[s][d];
+      let i = 0;
+      if (king) while (i < ray.length && b[ray[i]] === 0) i++;
+      if (i + 1 >= ray.length) continue;
+      const v = ray[i];
+      if (b[v] * side >= 0 || taken[v]) continue;
+      for (let j = i+1; j < ray.length && b[ray[j]] === 0; j++) {
+        extended = true;
+        taken[v] = 1; caps.push(v); path.push(ray[j]);
+        go(ray[j]);
+        taken[v] = 0; caps.pop(); path.pop();
+        if (!king) break;
+      }
+    }
+    if (!extended && caps.length && caps.length >= best.n) {
+      if (caps.length > best.n) { best.n = caps.length; out.length = 0; }
+      out.push({from, to: s, path: path.slice(), caps: caps.slice()});
+    }
+  })(from);
+  b[from] = p;
+}
+
+function pieceCanCapture(b, s) {
+  const p = b[s], king = p === 2 || p === -2;
+  for (let d = 0; d < 4; d++) {
+    const ray = RAY[s][d];
+    let i = 0;
+    if (king) while (i < ray.length && b[ray[i]] === 0) i++;
+    if (i + 1 < ray.length && b[ray[i]] * p < 0 && b[ray[i+1]] === 0) return true;
+  }
+  return false;
+}
+function hasCapture(b, side) {
+  for (let s = 0; s < 50; s++) if (b[s] * side > 0 && pieceCanCapture(b, s)) return true;
+  return false;
+}
+
+/* Legal moves. Capturing is compulsory and the maximum number of pieces must be taken
+   (a king counts as one piece and gives no priority). */
+function legalMoves(b, side) {
+  const out = [], best = {n: 0};
+  for (let s = 0; s < 50; s++) if (b[s] * side > 0 && pieceCanCapture(b, s)) capturesFrom(b, s, best, out);
+  if (out.length) return out;
+  for (let s = 0; s < 50; s++) {
+    const p = b[s];
+    if (p * side <= 0) continue;
+    if (p === side) {
+      for (const d of (side === 1 ? [0,1] : [2,3])) {
+        const t = RAY[s][d][0];
+        if (t !== undefined && b[t] === 0) out.push({from: s, to: t, path: [t], caps: []});
+      }
+    } else {
+      for (let d = 0; d < 4; d++) for (const t of RAY[s][d]) { if (b[t] !== 0) break; out.push({from: s, to: t, path: [t], caps: []}); }
+    }
+  }
+  return out;
+}
+
+/* A man is crowned only if the move ENDS on the far row. */
+function applyMove(b, m) {
+  const nb = b.slice(); let p = nb[m.from];
+  nb[m.from] = 0;
+  for (const c of m.caps) nb[c] = 0;
+  if (Math.abs(p) === 1 && promoRow(p, m.to)) p *= 2;
+  nb[m.to] = p;
+  return nb;
+}
+
+/* Different paths with the same start, end and captured pieces give the same position. */
+function uniqueMoves(moves) {
+  const seen = new Set();
+  return moves.filter(m => { const k = m.from + ',' + m.to + ',' + m.caps.slice().sort((a,c)=>a-c); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+const posKey = (b, side) => b.map(v => 'bBewW'[2 + (v === 1 ? 1 : v === 2 ? 2 : v === -1 ? -1 : v === -2 ? -2 : 0)]).join('') + side;
+
+/* ----- FMJD draw rules (Annex 1, art. 6) ----- */
+function endgameClass(b) {
+  const w = {n:0,k:0}, bl = {n:0,k:0};
+  for (const p of b) if (p) { const o = p > 0 ? w : bl; o.n++; if (p === 2 || p === -2) o.k++; }
+  for (const [lone, other, sign] of [[w, bl, 1], [bl, w, -1]]) {
+    if (lone.n === 1 && lone.k === 1 && other.k >= 1) {
+      if (other.n === 3) return {limit: 16, lone: sign};
+      if (other.n <= 2) return {limit: 5, lone: sign};
+    }
+  }
+  return null;
+}
+function loneOnLongDiagonal(b, lone) {
+  const occ = LONG_DIAGONAL.filter(s => b[s] !== 0);
+  return occ.length === 1 && b[occ[0]] === 2 * lone;
+}
+function startEndgame(b, diagRule) {
+  const cls = endgameClass(b);
+  if (!cls) return null;
+  const end = {limit: cls.limit, left: cls.limit * 2};
+  if (diagRule && cls.limit === 16 && loneOnLongDiagonal(b, cls.lone)) { end.diag = true; end.left = 10; }
+  return end;
+}
+/* counters: {kingPlies, end: null | {limit, left}}  (`left` counts single moves, i.e. plies) */
+function nextCounters(prev, oldB, m, newB, diagRule) {
+  const man = Math.abs(oldB[m.from]) === 1;
+  const kingPlies = (man || m.caps.length) ? 0 : prev.kingPlies + 1;
+  const cls = endgameClass(newB);
+  let end = null;
+  if (cls) {
+    if (!prev.end) end = {limit: cls.limit, left: cls.limit * 2};
+    /* 6.3: a capture during the 16 moves does not change the 16-move limit */
+    else end = {limit: prev.end.limit, left: prev.end.left - 1, diag: prev.end.diag};
+    if (diagRule && end.limit === 16 && !end.diag && cls.limit === 16 && loneOnLongDiagonal(newB, cls.lone))
+      { end.diag = true; end.left = Math.min(end.left, 10); }
+  }
+  return {kingPlies, end};
+}
+
+/* ----- Minimax with alpha-beta, iterative deepening, capture extension ----- */
+const LEVELS = [
+  {name: '1 · Beginner', depth: 1, noise: 160, quiet: false},
+  {name: '2 · Easy',     depth: 2, noise: 60,  quiet: false},
+  {name: '3 · Medium',   depth: 6, noise: 0,   quiet: true},
+  {name: '4 · Hard',     depth: 8, time: 3000, noise: 0, quiet: true},
+  {name: '5 · Expert',   depth: 40, time: 2000, noise: 0, quiet: true},
+  {name: '6 · Master',   depth: 40, time: 6000, noise: 0, quiet: true},
+];
+const WIN = 100000;
+const AVOID_FIRST_REPLY = ['19-24'];
+
+/* ----- Position evaluation (from the point of view of `side`) ----- */
+const WEIGHTS = {man: 100, king: 330, advance: 0.5, support: 3, keyCentre: 4,
+                 gate: 10, guard: 5, balance: 3, mobility: 2, runaway: 40, longDiagonal: 20, trade: 1.5, files: 1};
+/* value of a man by file: the centre is worth much more than the edge (mirror-symmetric) */
+const FILE_VALUE = [-7, -2, 2, 5, 7, 7, 5, 2, -2, -7];
+const FORWARD = {1: [0,1], '-1': [2,3]}, BACKWARD = {1: [2,3], '-1': [0,1]};
+
+/* Would a man of `side` arriving on `t` (coming from `from`) be captured at once by a neighbouring piece? */
+function exposed(b, t, side, from) {
+  for (let d = 0; d < 4; d++) {
+    const a = RAY[t][d][0], z = RAY[t][3-d][0]; /* directions d and 3-d are opposite */
+    if (a === undefined || z === undefined) continue;
+    if (b[a] * side < 0 && (b[z] === 0 || z === from)) return true;
+  }
+  return false;
+}
+/* Can this man walk to the crowning row without being stopped? (simple static test) */
+function runsThrough(b, s, side, from) {
+  for (const d of FORWARD[side]) {
+    const t = RAY[s][d][0];
+    if (t === undefined || b[t] !== 0 || exposed(b, t, side, from)) continue;
+    if (promoRow(side, t) || runsThrough(b, t, side, from)) return true;
+  }
+  return false;
+}
+
+function evaluate(b, side) {
+  const W = WEIGHTS;
+  let score = 0, wm = 0, bm = 0, wk = 0, bk = 0;
+  const wing = [0, 0, 0, 0]; /* white left, white right, black left, black right */
+  for (let s = 0; s < 50; s++) {
+    const p = b[s]; if (!p) continue;
+    const sg = p > 0 ? 1 : -1, c = RC[s][1];
+    let v;
+    if (p === 1 || p === -1) {
+      sg > 0 ? wm++ : bm++;
+      const adv = sg > 0 ? 9 - RC[s][0] : RC[s][0];
+      v = W.man + adv * adv * W.advance;
+      if (adv >= 1) v += FILE_VALUE[c] * W.files; /* the back row is scored separately */
+      if (adv >= 3 && adv <= 5 && c >= 3 && c <= 6) v += W.keyCentre; /* holding the middle of the board */
+      if (c <= 3) wing[sg > 0 ? 0 : 2]++; else if (c >= 6) wing[sg > 0 ? 1 : 3]++;
+      /* formation: friends diagonally behind */
+      for (const d of BACKWARD[sg]) { const t = RAY[s][d][0]; if (t !== undefined && b[t] * sg > 0) v += W.support; }
+      /* mobility: forward moves that do not simply give the man away */
+      for (const d of FORWARD[sg]) { const t = RAY[s][d][0]; if (t !== undefined && b[t] === 0 && !exposed(b, t, sg, s)) v += W.mobility; }
+      if (adv >= 6 && runsThrough(b, s, sg, s)) v += W.runaway + (adv - 6) * 15;
+    } else {
+      sg > 0 ? wk++ : bk++;
+      v = W.king;
+      if (LONG_DIAGONAL.includes(s)) v += W.longDiagonal;
+    }
+    score += sg * v;
+  }
+  /* back row: the gate (48 for White, 3 for Black) and its two neighbours */
+  if (bm > 4) score += (b[47] === 1 ? W.gate : 0) + (b[46] === 1 ? W.guard : 0) + (b[48] === 1 ? W.guard : 0);
+  if (wm > 4) score -= (b[2] === -1 ? W.gate : 0) + (b[1] === -1 ? W.guard : 0) + (b[3] === -1 ? W.guard : 0);
+  /* keep both wings manned */
+  score -= (Math.abs(wing[0] - wing[1]) - Math.abs(wing[2] - wing[3])) * W.balance;
+  /* encourage the stronger side to trade down */
+  const diff = (wm + 3*wk) - (bm + 3*bk), total = wm + bm + wk + bk;
+  score += diff * Math.max(0, 40 - total) * W.trade;
+  return Math.round(score) * side;
+}
+
+/* ----- position hashing (Zobrist) ----- */
+let zs = 0x9e3779b9;
+const rand32 = () => { zs ^= zs << 13; zs ^= zs >>> 17; zs ^= zs << 5; return zs >>> 0; };
+const Z1 = [], Z2 = [];
+for (let i = 0; i < 250; i++) { Z1.push(rand32()); Z2.push(rand32() & 0xfffff); }
+function hash(b, side) {
+  let h = side === 1 ? 0x5555 : 0xaaaa, g = side === 1 ? 7 : 11;
+  for (let s = 0; s < 50; s++) if (b[s]) { const i = s * 5 + b[s] + 2; h ^= Z1[i]; g ^= Z2[i]; }
+  return (h >>> 0) * 1048576 + g; /* 52-bit number */
+}
+const hashFromKey = k => hash(Array.from(k.slice(0, 50), ch => ({b: -2, B: -1, e: 0, w: 1, W: 2})[ch]), +k.slice(50));
+
+function search(rootBoard, side, level, counters, history, diagRule) {
+  /* `level` is an index into LEVELS, or a settings object for analysis (no random opening choices) */
+  const analyse = typeof level === 'object', cfg = analyse ? level : LEVELS[level], t0 = Date.now(), deadline = cfg.time ? t0 + cfg.time : Infinity;
+  const seen = new Map(); for (const k of history) { const h = hashFromKey(k); seen.set(h, (seen.get(h) || 0) + 1); }
+  const path = new Set(), tt = new Map();
+  let nodes = 0, stop = false;
+  /* move ordering: the better the first move tried, the more alpha-beta can skip */
+  const killers = [], cutoffs = new Int32Array(2500);
+  function order(moves, b, ply, best) {
+    const k = killers[ply];
+    for (const m of moves) {
+      const id = m.from * 50 + m.to;
+      m.rank = id === best ? 1e9 : m.caps.length * 1e7 + (Math.abs(b[m.from]) === 1 && promoRow(Math.sign(b[m.from]), m.to) ? 1e6 : 0)
+        + (k && (k[0] === id || k[1] === id) ? 5e5 : 0) + Math.min(cutoffs[id], 4e5);
+    }
+    moves.sort((a, c) => c.rank - a.rank);
+  }
+  function negamax(b, sd, depth, alpha, beta, ply, ctr) {
+    if ((++nodes & 1023) === 0 && Date.now() > deadline) stop = true;
+    if (stop) return 0;
+    const moves = legalMoves(b, sd);
+    if (!moves.length) return -WIN + ply;
+    const key = hash(b, sd);
+    if (path.has(key) || (seen.get(key) || 0) >= 2) return 0;
+    if (ctr.kingPlies >= 50 || (ctr.end && ctr.end.left <= 0)) return 0;
+    const capture = moves[0].caps.length > 0;
+    if (depth <= 0 && (!capture || !cfg.quiet) && !(cfg.quiet && !capture && depth > -2 && hasCapture(b, -sd))) return evaluate(b, sd);
+    if (ply > 60) return evaluate(b, sd);
+    /* table entries are only reused when no draw counter is running */
+    const useTT = ctr.kingPlies === 0 && !ctr.end && depth > 0;
+    const hit = tt.get(key);
+    if (useTT && hit && hit.depth >= depth && Math.abs(hit.score) < WIN - 1000) {
+      if (hit.flag === 0) return hit.score;
+      if (hit.flag === 1 && hit.score >= beta) return hit.score;
+      if (hit.flag === -1 && hit.score <= alpha) return hit.score;
+    }
+    order(moves, b, ply, hit ? hit.best : -1);
+    const alpha0 = alpha; let best = -Infinity, bestMove = -1, tried = 0;
+    path.add(key);
+    for (const m of moves) {
+      const nb = applyMove(b, m), ctr2 = nextCounters(ctr, b, m, nb, diagRule);
+      const ext = (moves.length === 1 && ply < 30) ? 0 : 1; /* forced moves cost no depth */
+      let v;
+      if (tried === 0) v = -negamax(nb, -sd, depth - ext, -beta, -alpha, ply + 1, ctr2);
+      else {
+        /* later moves: first only prove they are not better (null window, late quiet moves shallower) */
+        const reduce = (cfg.quiet && tried >= 3 && depth >= 3 && !capture && !hasCapture(nb, -sd)) ? 1 : 0;
+        v = -negamax(nb, -sd, depth - ext - reduce, -alpha - 1, -alpha, ply + 1, ctr2);
+        if (v > alpha && (reduce || v < beta)) v = -negamax(nb, -sd, depth - ext, -beta, -alpha, ply + 1, ctr2);
+      }
+      tried++;
+      if (v > best) { best = v; bestMove = m.from * 50 + m.to; }
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) {
+        if (!capture) {
+          const id = m.from * 50 + m.to, k = killers[ply] || (killers[ply] = [-1, -1]);
+          if (k[0] !== id) { k[1] = k[0]; k[0] = id; }
+          cutoffs[id] += depth > 0 ? depth * depth : 1;
+        }
+        break;
+      }
+      if (stop) break;
+    }
+    path.delete(key);
+    if (tt.size > 1500000) tt.clear();
+    if (!stop) tt.set(key, {depth, score: best, flag: best <= alpha0 ? -1 : best >= beta ? 1 : 0, best: bestMove});
+    return best;
+  }
+
+  let root = uniqueMoves(legalMoves(rootBoard, side));
+  if (!root.length) return null;
+  let chosen = {move: root[0], score: 0, depth: 0};
+  /* First reply as Black: every move except the avoided ones is equally likely, at every level. */
+  if (!analyse && history.length === 2 && side === -1 && rootBoard.filter(p => p).length === 40 && !root[0].caps.length) {
+    const pool = root.filter(m => !AVOID_FIRST_REPLY.includes((m.from+1) + '-' + (m.to+1)));
+    if (pool.length) return {move: pool[Math.floor(Math.random() * pool.length)], score: 0, depth: 0};
+  }
+  if (root.length === 1 && !analyse) return {...chosen, score: evaluate(rootBoard, side)};
+  path.add(hash(rootBoard, side));
+  /* Opening variety: White's first move is varied; later only practically equal moves are alternated. */
+  const opening = !analyse && history.length <= 12 && rootBoard.filter(p => p).length >= 34;
+  const margin = opening && cfg.quiet ? (history.length === 1 ? 12 : 2) : 0;
+  let complete = null; // last fully searched depth
+  for (let d = 1; d <= cfg.depth; d++) {
+    const scored = []; let alpha = -Infinity;
+    for (const m of root) {
+      const nb = applyMove(rootBoard, m);
+      /* weak levels add noise, so they need exact scores for every move */
+      const a = cfg.noise ? -Infinity : alpha - margin;
+      const v = -negamax(nb, -side, d - 1, -Infinity, -a, 1, nextCounters(counters, rootBoard, m, nb, diagRule));
+      if (stop) break;
+      scored.push({m, v, exact: v > a});
+      if (v > alpha) alpha = v;
+    }
+    if (!scored.length) break;
+    scored.sort((x, y) => (y.exact - x.exact) || (y.v - x.v));
+    if (!stop) complete = scored;
+    /* a partly finished iteration is still usable: the previous best is searched first */
+    chosen = {move: scored[0].m, score: scored[0].v, depth: stop ? d - 1 : d, scored};
+    if (stop || Math.abs(scored[0].v) > WIN - 1000) break;
+    root = scored.map(x => x.m).concat(root.filter(m => !scored.some(x => x.m === m)));
+    if (cfg.time && Date.now() - t0 > cfg.time * 0.6) break;
+  }
+  if (margin && complete) {
+    const good = complete.filter(x => x.exact && x.v >= complete[0].v - margin);
+    const x = good[Math.floor(Math.random() * good.length)];
+    chosen.move = x.m; chosen.score = x.v;
+  } else if (cfg.noise && chosen.scored) {
+    let bestV = -Infinity;
+    for (const x of chosen.scored) { const v = x.v + Math.random() * cfg.noise; if (v > bestV) { bestV = v; chosen.move = x.m; chosen.score = x.v; } }
+  }
+  return {move: chosen.move, score: chosen.score, depth: chosen.depth, nodes};
+}
+
+/* ----- analysis: who stands better, and why was a move played ----- */
+const ANALYSIS = {depth: 9, time: 1500, noise: 0, quiet: true};
+const PER_MOVE = {depth: 8, time: 700, noise: 0, quiet: true};
+const FACTORS = [['files', 'central placing'], ['keyCentre', 'hold on the middle squares'], ['support', 'connected formation'],
+  ['mobility', 'safe moves available'], ['runaway', 'breakthrough chances'], ['gate', 'back-row gate'], ['guard', 'back-row guards'],
+  ['balance', 'balance between the wings'], ['longDiagonal', 'control of the long diagonal'], ['advance', 'advanced pieces']];
+
+/* score of the position for the side to move */
+function rate(b, side, cfg, counters, history, diag) {
+  if (!legalMoves(b, side).length) return {score: -WIN, move: null};
+  if (counters.kingPlies >= 50 || (counters.end && counters.end.left <= 0) ||
+      history.filter(k => k === history[history.length-1]).length >= 3) return {score: 0, move: null};
+  return search(b, side, cfg, counters, history, diag);
+}
+function factorValue(b, side, key) {
+  const full = evaluate(b, side), keep = WEIGHTS[key];
+  WEIGHTS[key] = 0; const without = evaluate(b, side); WEIGHTS[key] = keep;
+  return full - without;
+}
+/* the wing on each player's right hand side (squares 6, 16, 26 for Black; 25, 35, 45 for White) */
+function wingCount(b, mover) {
+  const inWing = s => mover === 1 ? RC[s][1] >= 7 : RC[s][1] <= 2;
+  let own = 0, other = 0;
+  b.forEach((p, s) => { if (p && inWing(s)) p * mover > 0 ? own++ : other++; });
+  return {own, other};
+}
+function explain(last, diag, progress) {
+  const {board, side, counters, history, move} = last;
+  const same = m => m.from === move.from && m.to === move.to && m.caps.length === move.caps.length && m.caps.every(c => move.caps.includes(c));
+  const step = (b, s, ctr, h, m) => { const nb = applyMove(b, m); return [nb, -s, nextCounters(ctr, b, m, nb, diag), h.concat(posKey(nb, -s))]; };
+  const score = (m, cfg) => { const [nb, s, ctr, h] = step(board, side, counters, history, m); return -rate(nb, s, cfg, ctr, h, diag).score; };
+  /* first look at every move, then ever deeper at the move played and its closest rivals */
+  const list = uniqueMoves(legalMoves(board, side)).map(m => ({m, score: score(m, PER_MOVE)})).sort((a, c) => c.score - a.score);
+  const played = list.find(x => same(x.m));
+  const report = (candidates, lineCfg, final) => {
+    const ranked = candidates.slice().sort((a, c) => c.score - a.score);
+    let [b, s, ctr, h] = step(board, side, counters, history, move);
+    const after = b, line = [];
+    for (let i = 0; i < 12; i++) {
+      const r = rate(b, s, lineCfg(i), ctr, h, diag);
+      if (!r.move || (i >= 8 && !r.move.caps.length)) break;
+      line.push({move: r.move, side: s, board: b});
+      [b, s, ctr, h] = step(b, s, ctr, h, r.move);
+    }
+  const men = x => x.reduce((t, p) => t + (p * side > 0 ? (Math.abs(p) === 2 ? 3 : 1) : p ? (Math.abs(p) === 2 ? -3 : -1) : 0), 0);
+  /* compare positions with the same player to move */
+  const end = line.length % 2 ? b : (line.length ? line[line.length-1].board : after);
+  const changes = FACTORS.map(([key, label]) => ({label, value: factorValue(end, side, key) - factorValue(board, side, key)}))
+    .filter(c => Math.abs(c.value) >= 6).sort((a, c) => Math.abs(c.value) - Math.abs(a.value)).slice(0, 3);
+    progress({count: list.length, rank: ranked.indexOf(played), played: {...played}, best: {...ranked[0]}, second: ranked[1] && {...ranked[1]},
+              line, material: legalMoves(b, s).some(m => m.caps.length) ? 0 : men(b) - men(last.before || board), changes, wing: wingCount(after, side), final});
+  };
+  const quick = () => ({depth: 7, time: 400, noise: 0, quiet: true});
+  if (list.length === 1) return report(list, quick, true);
+  report(list, quick, false);
+  const candidates = [...new Set([played, ...list.slice(0, 3)])];
+  for (const x of candidates) x.score = score(x.m, {depth: 10, time: 6000, noise: 0, quiet: true});
+  report(candidates, quick, false);
+  candidates.sort((a, c) => c.score - a.score);
+  const finalists = [...new Set([played, ...candidates.slice(0, 2)])];
+  for (const x of finalists) x.score = score(x.m, {depth: 12, time: 20000, noise: 0, quiet: true});
+  report(finalists, i => ({depth: 11, time: i < 4 ? 3000 : 1000, noise: 0, quiet: true}), true);
+}
+/* the line of play the engine expects from here (basis for the plan shown to the player) */
+function expectedLine(board, side, counters, history, diag) {
+  const line = [];
+  let b = board, s = side, ctr = counters, h = history;
+  for (let i = 0; i < 10; i++) {
+    const r = rate(b, s, {depth: 7, time: 250, noise: 0, quiet: true}, ctr, h, diag);
+    if (!r.move || (i >= 8 && !r.move.caps.length)) break;
+    line.push({move: r.move, side: s, board: b});
+    const nb = applyMove(b, r.move);
+    ctr = nextCounters(ctr, b, r.move, nb, diag); b = nb; s = -s; h = h.concat(posKey(b, s));
+  }
+  return line;
+}
+/* Why is one side clearly ahead? Follow the best play from here and see what it wins. */
+function advantageReason(board, side, counters, history, diag, base, score) {
+  const winner = score > 0 ? 1 : -1, line = [];
+  let b = board, s = side, ctr = counters, h = history;
+  for (let i = 0; i < 16; i++) {
+    const r = rate(b, s, {depth: 9, time: 600, noise: 0, quiet: true}, ctr, h, diag);
+    if (!r.move || (i >= 9 && !r.move.caps.length)) break;
+    line.push({move: r.move, side: s, board: b});
+    const nb = applyMove(b, r.move);
+    ctr = nextCounters(ctr, b, r.move, nb, diag); b = nb; s = -s; h = h.concat(posKey(b, s));
+  }
+  const balance = x => x.reduce((t, v) => t + winner * Math.sign(v) * (Math.abs(v) === 2 ? 3 : v ? 1 : 0), 0);
+  const quiet = !legalMoves(b, s).some(m => m.caps.length);
+  const gain = quiet ? balance(b) - balance(base) : 0;
+  const factors = FACTORS.map(([key, label]) => ({label, value: factorValue(b, winner, key) - factorValue(board, winner, key)}))
+    .filter(c => c.value >= 6).sort((x, y) => y.value - x.value).slice(0, 2).map(c => c.label);
+  return {winner, line, gain, ahead: balance(board), factors};
+}
+function analyst(job, send) {
+  const [board, side, counters, history, last, diag, base] = job;
+  let explained = 0;
+  const reason = score => { /* score from White's point of view */
+    if (Math.abs(score) < 70 || Math.abs(score) > WIN - 1000 || explained === Math.sign(score)) return;
+    explained = Math.sign(score);
+    send({type: 'reason', reason: advantageReason(board, side, counters, history, diag, base, score)});
+  };
+  if (last) send({type: 'plan', line: expectedLine(board, side, counters, history, diag)});
+  const r = rate(board, side, ANALYSIS, counters, history, diag);
+  send({type: 'eval', score: r.score * side});
+  reason(r.score * side);
+  if (last && !last.forced) explain(last, diag, why => {
+    send({type: 'why', why});
+    send({type: 'eval', score: why.played.score * last.side});
+    reason(why.played.score * last.side);
+  });
+}
+
+/* Game review. Quick answer first (4 half-moves deep), then one step deeper each round for as long
+   as the position stays on screen: the page stops this worker when another position is shown.
+   The first moves of the line are searched as deeply as the first one. */
+function reviewer(job, send) {
+  const [board, side, counters, history, last, diag] = job;
+  const same = (a, c) => a.from === c.from && a.to === c.to && a.caps.length === c.caps.length && a.caps.every(x => c.caps.includes(x));
+  const cfg = depth => ({depth, time: 0, noise: 0, quiet: true});
+  const score = (m, depth) => {
+    const nb = applyMove(last.board, m);
+    return -rate(nb, -last.side, cfg(depth - 1), nextCounters(last.counters, last.board, m, nb, diag),
+                 last.history.concat(posKey(nb, -last.side)), diag).score;
+  };
+  const choices = last ? uniqueMoves(legalMoves(last.board, last.side)) : [];
+  let list = choices.map(m => ({move: m, played: same(m, last.move), score: 0}));
+  for (let depth = 4; depth <= 30; depth++) {
+    const line = [];
+    let b = board, s = side, ctr = counters, h = history, value = 0, decided = false;
+    for (let i = 0; i < 8; i++) {
+      const r = rate(b, s, cfg(i < 3 ? depth : Math.min(depth, 7)), ctr, h, diag);
+      if (i === 0) {
+        value = r.score * side; decided = Math.abs(r.score) > WIN - 1000;
+        send({type: 'eval', score: value});
+      }
+      if (!r.move) break;
+      line.push({move: r.move, side: s, board: b});
+      const nb = applyMove(b, r.move);
+      ctr = nextCounters(ctr, b, r.move, nb, diag); b = nb; s = -s; h = h.concat(posKey(b, s));
+      /* show each of the first moves as soon as it is known */
+      if (i === 2) send({type: 'think', line: line.slice(), depth, early: true});
+    }
+    if (line.length) send({type: 'think', line, depth});
+    /* other moves are compared only now and then early on, so that the line gets deep quickly */
+    if (choices.length > 1 && (depth === 6 || depth >= 8)) {
+      /* every move while that is quick; later only the best four and the move played */
+      const pick = depth <= 8 ? list : [...new Set([...list.slice().sort((a, c) => c.score - a.score).slice(0, 4), ...list.filter(x => x.played)])];
+      for (const x of pick) x.score = score(x.move, depth);
+      send({type: 'moves', list: pick.map(x => ({...x})), depth});
+    }
+    if (decided) break;
+  }
+  send({type: 'done'});
+}
+
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const CROWN = '<svg viewBox="0 0 24 18"><path d="M2 16h20l1-13-6 5-5-7-5 7-6-5z"/></svg>';
+let G;               // game state
+let sel = null;      // selected square
+let steps = [];      // landing squares already chosen in a multiple capture
+let edit = null, brush = 1;   // position editor
+let hint = null, busy = false, animating = false, ticket = 0, worker = null;
+
+function newGame(board = startBoard(), side = 1) {
+  cancelAI();
+  closeReview();
+  closeEditor();
+  forgetArrows();
+  G = {board, side, startBoard: board.slice(), startSide: side, counters: {kingPlies: 0, end: null},
+       history: [posKey(board, side)], log: [], stack: [], result: null};
+  G.counters.end = startEndgame(board, $('diag').checked);
+  sel = null; steps = []; hint = null; $('offer').style.display = 'none';
+  checkEnd(); render(); maybeAI();
+}
+const humanSide = () => +$('mode').value;
+const aiToMove = () => !edit && !G.result && humanSide() !== 0 && G.side !== humanSide();
+const name = s => s === 1 ? 'White' : 'Black';
+
+function notation(m, moves) {
+  if (!m.caps.length) return (m.from+1) + '-' + (m.to+1);
+  const twin = uniqueMoves(moves).filter(o => o.from === m.from && o.to === m.to).length > 1;
+  return twin ? [m.from, ...m.path].map(s => s+1).join('x') : (m.from+1) + 'x' + (m.to+1);
+}
+function checkEnd() {
+  if (!legalMoves(G.board, G.side).length) G.result = {winner: -G.side, why: G.board.some(p => p * G.side > 0) ? 'no legal move' : 'no pieces left'};
+  else if (G.history.filter(k => k === G.history[G.history.length-1]).length >= 3) G.result = {winner: 0, why: 'same position three times'};
+  else if (G.counters.kingPlies >= 50) G.result = {winner: 0, why: '25 king moves each without a capture or a move by an ordinary piece'};
+  else if (G.counters.end && G.counters.end.left <= 0) G.result = {winner: 0, why: (G.counters.end.diag ? '5-move long-diagonal' : G.counters.end.limit + '-move endgame') + ' limit reached'};
+}
+
+/* results in draughts scoring: a win is 2-0 or 0-2, a draw 1-1 (PlayOK writes 1-0, 0-1 and 1/2-1/2) */
+const draughtsScore = r => ({'1-0': '2-0', '0-1': '0-2', '1/2-1/2': '1-1', '½-½': '1-1'})[(r || '').replace(/\s/g, '')] || r || '';
+/* names, ratings and result above and below the board (the side at the bottom depends on "flip") */
+function showPlayers() {
+  const tags = review ? games[review.index].tags : null;
+  const flip = $('flip').checked;
+  for (const [id, side] of [['plateTop', flip ? 1 : -1], ['plateBottom', flip ? -1 : 1]]) {
+    const colour = name(side), el = $(id);
+    let who, elo = '', score = '';
+    if (tags) {
+      who = tags[colour] || colour;
+      elo = tags[colour + 'Elo'] || tags[colour + 'Rating'] || '';
+      const parts = draughtsScore(tags.Result).split('-');
+      if (parts.length === 2) score = parts[side === 1 ? 0 : 1];
+    } else {
+      who = !humanSide() ? colour : humanSide() === side ? 'You' : 'DraughtsMind · ' + LEVELS[+$('level').value].name.replace(/^\d+ · /, '');
+      if (G.result) score = G.result.winner === 0 ? '1' : G.result.winner === side ? '2' : '0';
+    }
+    el.querySelector('i').style.background = side === 1 ? '#f3eee0' : '#111';
+    el.querySelector('.who').textContent = who;
+    el.querySelector('.elo').textContent = elo && elo !== '?' ? '(' + elo + ')' : '';
+    el.querySelector('.score').textContent = score;
+    el.setAttribute('aria-label', colour + ': ' + who + (elo ? ', rating ' + elo : '') + (score ? ', result ' + score : ''));
+  }
+}
+
+function render() {
+  showPlayers();
+  queueMicrotask(() => { $('board').appendChild(arrowLayer); drawArrows(); });
+  const el = $('board'); el.innerHTML = '';
+  el.classList.toggle('no-numbers', !$('numbers').checked);
+  $('meter').classList.toggle('flip', $('flip').checked);
+  setMeter(meter.share, meter.text);
+  const flip = $('flip').checked, help = $('help').checked;
+  const moves = G.result || edit ? [] : legalMoves(G.board, G.side);
+  const canAct = !edit && !G.result && !aiToMove() && !animating;
+  const cands = moves.filter(m => m.from === sel && steps.every((s,i) => m.path[i] === s));
+  const next = new Set(cands.map(m => m.path[steps.length]));
+  /* a destination can be clicked directly when only one set of captures leads there */
+  const finals = new Set(cands.filter(m => m.path.length > steps.length + 1 && uniqueMoves(cands.filter(o => o.to === m.to)).length === 1).map(m => m.to));
+  const last = !edit && G.log.length ? G.log[G.log.length-1].move : null;
+  const view = (edit || G.board).slice();
+  let ghosts = [];
+  if (sel !== null && steps.length) {
+    view[steps[steps.length-1]] = view[sel]; view[sel] = 0;
+    ghosts = cands[0].caps.slice(0, steps.length);
+  }
+  for (let i = 0; i < 100; i++) {
+    let r = Math.floor(i/10), c = i % 10;
+    if (flip) { r = 9 - r; c = 9 - c; }
+    const s = SQ[r][c];
+    const d = document.createElement(s < 0 ? 'div' : 'button');
+    d.className = 'sq';
+    if (s >= 0) {
+      d.classList.add('dark'); d.dataset.sq = s;
+      const p = view[s];
+      d.setAttribute('aria-label', 'Square ' + (s+1) + (p ? ', ' + name(Math.sign(p)) + (Math.abs(p) === 2 ? ' king' : ' piece') : ''));
+      d.innerHTML = '<span class="num">' + (s+1) + '</span>';
+      if (p) d.innerHTML += '<span class="pc ' + (p > 0 ? 'w' : 'b') + (ghosts.includes(s) ? ' ghost' : '') + '">' + (Math.abs(p) === 2 ? CROWN : '') + '</span>';
+      if (last && (s === last.from || s === last.to)) d.classList.add('last');
+      if (canAct && help && sel === null && moves.some(m => m.from === s)) d.classList.add('movable');
+      if (s === (steps.length ? steps[steps.length-1] : sel)) d.classList.add('sel');
+      if (canAct && help && sel !== null && next.has(s)) d.classList.add('target');
+      else if (canAct && help && sel !== null && finals.has(s)) d.classList.add('final');
+      if (hint && (s === hint.from || s === hint.to)) d.classList.add('hint');
+      d.onclick = () => edit ? place(s) : click(s);
+    }
+    el.appendChild(d);
+  }
+  status(moves);
+  if (edit) editorStatus();
+  analysePosition();
+}
+function status(moves) {
+  const r = G.result;
+  $('status').textContent = r ? (r.winner ? name(r.winner) + ' wins: ' + r.why : 'Draw: ' + r.why)
+    : name(G.side) + ' to move' + (aiToMove() ? ' (thinking…)' : '');
+  const info = [];
+  if (!r && moves.length && moves[0].caps.length) info.push('Compulsory capture: take ' + moves[0].caps.length + '.');
+  if (!r && G.counters.kingPlies >= 10) info.push('25-move rule: ' + Math.floor(G.counters.kingPlies/2) + '/25.');
+  if (!r && G.counters.end) info.push('Endgame limit: ' + Math.ceil(G.counters.end.left/2) + ' move(s) each left.');
+  $('info').textContent = info.join(' ');
+  $('undo').disabled = !G.stack.length || $('touch').checked || animating;
+  $('hintBtn').disabled = !!r || aiToMove() || animating || $('touch').checked;
+  $('resign').disabled = $('drawBtn').disabled = !!r;
+  const ml = $('moves'); ml.innerHTML = '';
+  let n = 1, open = false, ply = 0;
+  const cell = (t, to) => {
+    const e = document.createElement('span'); e.textContent = t; ml.appendChild(e);
+    if (review && to) { e.className = 'jump' + (to === review.ply ? ' now' : ''); e.onclick = () => goTo(to); }
+  };
+  if (review) showTree(ml);
+  const list = review ? [] : G.log;
+  for (const l of list) {
+    ply++;
+    if (l.side === 1) { cell(n + '.'); cell(l.text, ply); open = true; }
+    else { if (!open) { cell(n + '.'); cell('…'); } cell(l.text, ply); n++; open = false; }
+  }
+  if (!review) ml.scrollTop = ml.scrollHeight;
+  else { $('hintBtn').disabled = $('drawBtn').disabled = $('resign').disabled = $('undo').disabled = true;
+         const now = ml.querySelector('.now'); ml.scrollTop = now ? now.offsetTop - ml.offsetTop - 80 : 0; }
+}
+function flash(msg) { $('info').textContent = msg; }
+
+/* ----- position editor ----- */
+function editorStatus() {
+  const count = sg => edit.filter(p => p * sg > 0).length;
+  $('status').textContent = 'Setting up a position';
+  $('info').textContent = 'Choose a piece, then tap dark squares. Tap the same piece again to remove it.';
+  $('count').textContent = 'White ' + count(1) + '/20, Black ' + count(-1) + '/20';
+  ['undo','hintBtn','drawBtn','resign'].forEach(id => $(id).disabled = true);
+}
+function setBrush(p) {
+  brush = p;
+  for (const b of $('palette').children) b.setAttribute('aria-pressed', +b.dataset.p === p);
+}
+function place(s) {
+  if (edit[s] === brush || !brush) edit[s] = 0;
+  else {
+    const sg = Math.sign(brush);
+    if (Math.abs(brush) === 1 && promoRow(sg, s)) { render(); return flash('Only a king can stand on the crowning row. Place a king there.'); }
+    if (edit[s] * sg <= 0 && edit.filter(p => p * sg > 0).length >= 20) { render(); return flash(name(sg) + ' already has 20 pieces.'); }
+    edit[s] = brush;
+  }
+  render();
+}
+function closeEditor() { edit = null; $('editor').hidden = true; $('editStart').hidden = false; }
+$('editStart').onclick = () => {
+  cancelAI();
+  closeReview();
+  edit = G.board.slice(); sel = null; steps = []; hint = null;
+  $('offer').style.display = 'none';
+  $('editor').hidden = false; $('editStart').hidden = true;
+  $('editSide').value = G.side;
+  setBrush(brush); render();
+};
+for (const b of $('palette').children) b.onclick = () => setBrush(+b.dataset.p);
+$('editClear').onclick = () => { edit.fill(0); render(); };
+$('editInitial').onclick = () => { edit = startBoard(); $('editSide').value = 1; render(); };
+$('editCancel').onclick = () => { closeEditor(); render(); maybeAI(); };
+$('editPlay').onclick = () => {
+  if (!edit.some(p => p > 0) || !edit.some(p => p < 0)) return flash('Place at least one piece of each colour.');
+  newGame(edit.slice(), +$('editSide').value);
+};
+
+function click(s) {
+  if (G.result || aiToMove() || animating) return;
+  hint = null;
+  const moves = legalMoves(G.board, G.side);
+  const locked = sel !== null && ($('touch').checked || steps.length > 0);
+  if (sel !== null) {
+    const cands = moves.filter(m => m.from === sel && steps.every((x,i) => m.path[i] === x));
+    const stepping = cands.filter(m => m.path[steps.length] === s);
+    if (stepping.length) {
+      steps.push(s);
+      const done = stepping.find(m => m.path.length === steps.length);
+      if (done) return play(done, false);
+      if (uniqueMoves(stepping).length === 1) return play(stepping[0], true, steps.length);
+      return render();
+    }
+    const direct = cands.filter(m => m.to === s);
+    if (direct.length && uniqueMoves(direct).length === 1) return play(direct[0], true, steps.length);
+  }
+  if (locked) {
+    if ($('touch').checked) { flash('Touch-move: you must play the piece you touched.'); return; }
+    if (s === sel || s === steps[steps.length-1]) { sel = null; steps = []; render(); return; }
+    flash('Continue the capture on a marked square (tap the piece to start over).'); return;
+  }
+  if (G.board[s] * G.side > 0) {
+    const own = moves.filter(m => m.from === s);
+    if (own.length && uniqueMoves(own).length === 1) { sel = null; steps = []; return play(own[0], true); }
+    if (moves.some(m => m.from === s)) { sel = s === sel ? ($('touch').checked ? s : null) : s; steps = []; render(); }
+    else { sel = null; render(); flash(moves[0].caps.length ? 'That piece cannot move: the maximum capture (' + moves[0].caps.length + ') is compulsory.' : 'That piece has no legal move.'); }
+  } else if (sel !== null) { sel = null; render(); }
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function play(m, animate, from = 0, info = null) {
+  const my = ticket;
+  if (animate && m.path.length - from > 1) {
+    animating = true; sel = m.from;
+    for (let i = from; i < m.path.length - 1; i++) {
+      steps = m.path.slice(0, i+1); render(); await wait(350);
+      if (my !== ticket) return;
+    }
+    animating = false;
+  }
+  if (review) return reviewMove(m);
+  const moves = legalMoves(G.board, G.side);
+  const nb = applyMove(G.board, m);
+  G.stack.push({board: G.board, side: G.side, counters: G.counters, result: G.result});
+  G.log.push({move: m, side: G.side, text: notation(m, moves), info});
+  G.counters = nextCounters(G.counters, G.board, m, nb, $('diag').checked);
+  G.board = nb; G.side = -G.side;
+  G.history.push(posKey(nb, G.side));
+  sel = null; steps = []; hint = null; $('offer').style.display = 'none';
+  checkEnd(); render(); maybeAI();
+}
+
+/* ----- computer player (runs in a Web Worker so the page stays responsive) ----- */
+function think(level) {
+  const args = [G.board, G.side, level, G.counters, G.history, $('diag').checked];
+  return new Promise(resolve => {
+    const fallback = () => setTimeout(() => resolve(search(...args)), 30);
+    try {
+      const src = $('engine').textContent + '\nonmessage = e => postMessage(search(...e.data));';
+      worker = new Worker(URL.createObjectURL(new Blob([src], {type: 'text/javascript'})));
+      worker.onmessage = e => { worker.terminate(); worker = null; resolve(e.data); };
+      worker.onerror = e => { e.preventDefault(); worker.terminate(); worker = null; fallback(); };
+      worker.postMessage(args);
+    } catch (e) { fallback(); }
+  });
+}
+function cancelAI() { ticket++; if (worker) { worker.terminate(); worker = null; } busy = false; animating = false; }
+async function maybeAI() {
+  if (!aiToMove() || busy) return;
+  busy = true; const my = ticket;
+  const [res] = await Promise.all([think(+$('level').value), wait(450)]);
+  if (my !== ticket) return;
+  busy = false;
+  const moves = legalMoves(G.board, G.side);
+  const m = moves.find(x => x.from === res.move.from && x.to === res.move.to && x.path.join() === res.move.path.join());
+  play(m, true, 0, {level: +$('level').value, depth: res.depth});
+}
+
+/* ----- analysis: advantage line and explanation (its own worker, so play is not delayed) ----- */
+let analystWorker = null, analysedKey = '';
+const inMen = v => (Math.abs(v) / 100).toFixed(1);
+/* the bar's white share and the number beside it always move together (+ White better, - Black better) */
+function setMeter(share, text) {
+  $('meterWhite').style.height = share + '%';
+  const top = $('flip').checked ? share : 100 - share;
+  $('value').style.top = Math.min(97, Math.max(3, top)) + '%';
+  $('value').textContent = text;
+}
+let meter = {share: 50, text: '0.0'};
+/* Small positional scores are rough, so they are toned down a little for display
+   (0.1 -> 0.06, 0.3 -> 0.2, 0.5 -> 0.38). One piece or more is shown unchanged.
+   This affects only what is shown, not how the computer chooses its moves. */
+const calibrate = s => Math.abs(s) >= 100 ? s : s * (0.5 + Math.abs(s) / 200);
+function showEval(raw) {
+  const score = calibrate(raw);
+  const decided = Math.abs(score) > WIN - 1000;
+  /* linear scale: 1.0 = the height of one board square (10% of the bar) */
+  const share = decided ? (score > 0 ? 100 : 0) : Math.min(100, Math.max(0, 50 + score / 10));
+  const value = (score / 100).toFixed(2);
+  meter = {share, text: decided ? (score > 0 ? '2-0' : '0-2') : (score >= 0.5 ? '+' : '') + (Math.abs(score) < 0.5 ? '0.00' : value)};
+  setMeter(meter.share, meter.text);
+  const who = score > 0 ? 'White' : 'Black';
+  /* say something only when one side is clearly better; the line and number show the rest */
+  $('verdict').textContent = decided ? who + ' has a winning line' : Math.abs(score) < 70 ? ''
+    : who + (Math.abs(score) < 150 ? ' is clearly better' : ' is much better');
+  $('meter').setAttribute('aria-label', 'Advantage ' + meter.text);
+}
+/* Facts about the move itself: these follow from the rules, so they can be shown at once. */
+function moveFacts(last) {
+  const {board, side, move} = last, other = -side, after = applyMove(board, move);
+  const captures = (b, sd) => { const m = legalMoves(b, sd); return m.length && m[0].caps.length ? m[0].caps.length : 0; };
+  const facts = [], choices = uniqueMoves(legalMoves(board, side)).length;
+  if (Math.abs(board[move.from]) === 1 && Math.abs(after[move.to]) === 2) facts.push('it makes a king');
+  const reply = captures(after, other);
+  if (move.caps.length && choices > 1) facts.push('it chose this out of ' + choices + ' possible captures');
+  if (reply) facts.push((move.caps.length ? name(other) + ' can capture back: ' : 'it offers an exchange or sacrifice: ') + name(other) + ' must take ' + reply);
+  else {
+    const threat = captures(after, side);
+    if (threat) facts.push('it threatens to take ' + threat + ' next move');
+    if (!move.caps.length && captures(board, other)) facts.push('it defends against ' + name(other) + "'s threat");
+  }
+  return facts;
+}
+const IDEAS = {'central placing': 'it brings its pieces towards the centre', 'hold on the middle squares': 'it takes hold of the middle',
+  'connected formation': 'it tightens its formation', 'safe moves available': 'it keeps more safe moves open',
+  'breakthrough chances': 'it creates a chance to break through', 'back-row gate': 'it reinforces the back row',
+  'back-row guards': 'it reinforces the back row', 'balance between the wings': 'it balances the two wings',
+  'control of the long diagonal': 'it takes control of the long diagonal', 'advanced pieces': 'it gains ground'};
+/* A short reason for the move, without going through the alternatives. `w` is the engine's check
+   (null until it arrives). If there is nothing useful to say, the box stays empty. */
+const saidIdeas = {}; // so that the same general remark is not repeated move after move
+/* Black's (or White's) plan: what the expected line of play tries to achieve, in plain words. */
+function planText(line, last) {
+  const side = last.side, mine = line.filter(l => l.side === side), ideas = [];
+  const rank = s => side === 1 ? 9 - RC[s][0] : RC[s][0];           // rows advanced from own back row
+  const zone = s => { const c = RC[s][1]; return c >= 3 && c <= 6 ? 'the centre' : (c <= 2) === (side === -1) ? 'the short wing' : 'the long wing'; };
+  const quiet = mine.filter(l => !l.move.caps.length);
+  const king = mine.find(l => Math.abs(l.board[l.move.from]) === 1 && promoRow(side, l.move.to));
+  if (king) ideas.push('make a king on square ' + (king.move.to + 1));
+  /* material over the whole line, only when the line ends with nothing left to capture */
+  if (line.length) {
+    const end = applyMove(line[line.length-1].board, line[line.length-1].move);
+    const men = b => b.reduce((t, x) => t + side * Math.sign(x) * (Math.abs(x) === 2 ? 3 : x ? 1 : 0), 0);
+    const noMore = !legalMoves(end, -line[line.length-1].side).some(m => m.caps.length);
+    const gain = noMore ? men(end) - men(last.before || last.board) : 0;
+    if (gain > 0) ideas.push('win a piece or more');
+  }
+  const count = {};
+  quiet.forEach(l => { const z = zone(l.move.to); count[z] = (count[z] || 0) + 1; });
+  const main = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+  if (main && count[main] >= 2) ideas.push('build up ' + (main === 'the centre' ? 'in the centre' : 'on ' + main));
+  const post = quiet.find(l => rank(l.move.to) >= 4 && Math.abs(l.board[l.move.from]) === 1);
+  if (post) ideas.push('push forward to square ' + (post.move.to + 1));
+  if (quiet.filter(l => rank(l.move.from) <= 1 && Math.abs(l.board[l.move.from]) === 1).length >= 2) ideas.push('bring up the back-row reserves');
+  const swaps = mine.filter(l => l.move.caps.length);
+  if (swaps.length) ideas.push('exchange pieces around ' + zone(swaps[0].move.to));
+  if (!ideas.length && main) ideas.push('keep the position closed and improve ' + (main === 'the centre' ? 'the centre' : main));
+  return ideas.slice(0, 3).join('; ');
+}
+let planned = [];   // latest expected line for the move being shown
+function showWhy(w, last) {
+  if (w && w.line.length) planned = w.line;
+  const box = $('why'); box.innerHTML = '';
+  const say = t => { const e = document.createElement('p'); e.textContent = t; box.appendChild(e); };
+  const note = (m, b, s) => notation(m, legalMoves(b, s));
+  const reasons = last.forced ? [] : moveFacts(last);
+  let mistake = false;
+  if (w) {
+    if (w.material > 0 && w.played.score >= 70) reasons.push('it expects to come out ahead in pieces');
+    if (w.material < 0 && w.played.score <= -70) reasons.push('it expects to lose pieces');
+    /* positional ideas are only worth mentioning once the opening moves are over */
+    if (last.moveNumber > 3)
+    {
+      const ideas = [...new Set(w.changes.filter(c => c.value >= 6).slice(0, 2).map(c => IDEAS[c.label]))];
+      reasons.push(...ideas.filter(i => !(saidIdeas[last.moveNumber - 1] || []).includes(i)));
+      saidIdeas[last.moveNumber] = ideas;
+    }
+    mistake = w.final && w.best.score - w.played.score >= 60;
+  }
+  if (planned.length) {
+    const list = sg => planned.filter(l => l.side === sg).slice(0, 3).map(l => note(l.move, l.board, l.side)).join(', ');
+    const head = document.createElement('p'), bold = document.createElement('b');
+    bold.textContent = name(last.side) + "'s plan: ";
+    head.append(bold, planText(planned, last) || 'wait and see what ' + name(-last.side) + ' does');
+    box.appendChild(head);
+    if (list(last.side)) say('Moves in mind: ' + list(last.side) + (list(-last.side) ? ' (expecting ' + name(-last.side) + ': ' + list(-last.side) + ')' : '') + '.');
+  }
+  if (!reasons.length && !mistake) return;
+  say(name(last.side) + ' played ' + note(last.move, last.board, last.side) + (reasons.length ? ': ' + reasons.join('; ') : '') + '.');
+  if (mistake) say('Deeper checking shows this move is a mistake.');
+}
+/* shown under the verdict while one side is clearly ahead: what the engine sees coming */
+function showReason(r) {
+  const winner = name(r.winner), loser = name(-r.winner);
+  const moves = r.line.slice(0, 9).map(l => notation(l.move, legalMoves(l.board, l.side))).join(', ');
+  const pieces = n => n === 1 ? 'a piece' : n + ' pieces';
+  const text = r.gain > 0 ? winner + ' can win ' + (r.gain >= 3 ? 'material worth ' + r.gain + ' pieces' : pieces(r.gain)) + '.'
+    : r.ahead > 0 ? winner + ' is ' + (r.ahead === 1 ? 'a piece' : r.ahead + ' pieces') + ' ahead, and ' + loser + ' sees no way to win it back.'
+    : winner + ' has the better position' + (r.factors.length ? ' (' + r.factors.join(' and ') + ')' : '') + '; no piece is won yet in the line it sees.';
+  const box = $('reason'); box.innerHTML = '';
+  for (const t of [text, moves && 'Expected: ' + moves + '.']) if (t) { const e = document.createElement('p'); e.textContent = t; box.appendChild(e); }
+  $('whyBox').scrollTop = 0;
+}
+function analysePosition() {
+  /* nothing on screen to think about while a position is being set up */
+  if (edit && analystWorker) { analystWorker.terminate(); analystWorker = null; analysedKey = ''; }
+  if (edit || animating) return;
+  const key = [G.history.join(), G.log.length, $('diag').checked, G.result ? G.result.why : ''].join('|');
+  if (key === analysedKey) return;
+  analysedKey = key;
+  $('reason').innerHTML = '';
+  document.querySelector('#why .busy')?.remove();
+  if (analystWorker) { analystWorker.terminate(); analystWorker = null; }
+  if (G.result) {
+    const w = G.result.winner;
+    setMeter(w === 1 ? 100 : w === -1 ? 0 : 50, w === 1 ? '2-0' : w === -1 ? '0-2' : '1-1');
+    $('verdict').textContent = w ? name(w) + ' wins' : 'Draw';
+  }
+  if (review) { $('verdict').textContent = ''; return reviewAnalyse(); }
+  /* against the computer, explain its moves and keep that text while you reply */
+  const p = G.stack[G.stack.length-1], l = G.log[G.log.length-1];
+  /* a forced move (only one possible) needs no explanation, but the plan is still shown */
+  const forced = !!l && uniqueMoves(legalMoves(p.board, l.side)).length === 1;
+  const wanted = l && (!humanSide() || l.side !== humanSide());
+  const last = wanted ? {forced, before: G.stack[G.stack.length-2]?.board, board: p.board, side: l.side, counters: p.counters, history: G.history.slice(0, -1), move: l.move, info: l.info, moveNumber: Math.ceil(G.log.length / 2)} : null;
+  if (!G.log.length) $('why').textContent = "The computer's plan appears here.";
+  else if (last) { planned = []; showWhy(null, last); }
+  const src = $('engine').textContent + '\nonmessage = e => analyst(e.data, m => postMessage(m));';
+  try {
+    analystWorker = new Worker(URL.createObjectURL(new Blob([src], {type: 'text/javascript'})));
+    let why = null;
+    analystWorker.onmessage = e => { if (e.data.type === 'why') showWhy(why = e.data.why, last); else if (e.data.type === 'plan') { planned = e.data.line; showWhy(why, last); } else if (e.data.type === 'reason') { if (!G.result) showReason(e.data.reason); }
+      else if (!G.result) { if (Math.abs(e.data.score) < 70) $('reason').innerHTML = ''; showEval(e.data.score); } };
+    /* pieces are counted from before the last exchange, so that a recapture is not seen as a gain */
+    const base = (G.stack[G.stack.length-2] || G.stack[G.stack.length-1] || G).board;
+    analystWorker.postMessage([G.board, G.side, G.counters, G.history, last, $('diag').checked, base]);
+  } catch (e) { $('why').textContent = 'Analysis is not available in this browser.'; }
+}
+
+/* ----- save / load (replace `store` with Supabase calls later) ----- */
+const store = {
+  async save(game) { localStorage.setItem('draughts-game', JSON.stringify(game)); },
+  async load() { return JSON.parse(localStorage.getItem('draughts-game') || 'null'); }
+};
+function fenOf(board, side) {
+  const list = sg => board.map((p,i) => p * sg > 0 ? (Math.abs(p) === 2 ? 'K' : '') + (i+1) : null).filter(Boolean).join(',');
+  return (side === 1 ? 'W' : 'B') + ':W' + list(1) + ':B' + list(-1);
+}
+function parseFen(text) {
+  const parts = text.trim().replace(/\.$/, '').split(':');
+  if (parts.length !== 3 || !/^[WB]$/i.test(parts[0])) throw new Error('Use the form W:W31-50:B1-20');
+  const board = new Array(50).fill(0);
+  for (const part of parts.slice(1)) {
+    const colour = part[0].toUpperCase(); if (colour !== 'W' && colour !== 'B') throw new Error('Each piece list starts with W or B');
+    for (const item of part.slice(1).split(',').filter(x => x.trim())) {
+      const m = item.trim().match(/^(K?)(\d+)(?:-(\d+))?$/i);
+      if (!m) throw new Error('Cannot read "' + item + '"');
+      for (let n = +m[2]; n <= +(m[3] || m[2]); n++) {
+        if (n < 1 || n > 50 || board[n-1]) throw new Error('Bad or repeated square ' + n);
+        const sg = colour === 'W' ? 1 : -1;
+        if (!m[1] && promoRow(sg, n-1)) throw new Error('Only a king can stand on the crowning row (square ' + n + ')');
+        board[n-1] = sg * (m[1] ? 2 : 1);
+      }
+    }
+  }
+  for (const sg of [1,-1]) if (board.filter(p => p * sg > 0).length > 20) throw new Error('At most 20 pieces each');
+  return [board, parts[0].toUpperCase() === 'W' ? 1 : -1];
+}
+function toPDN() {
+  if (review) return fileText(games[review.index]) + '\n';
+  const res = !G.result ? '*' : G.result.winner === 1 ? '2-0' : G.result.winner === -1 ? '0-2' : '1-1';
+  let header = '[Event "Casual game"]\n[GameType "20"]\n[Result "' + res + '"]';
+  const std = posKey(G.startBoard, G.startSide) === posKey(startBoard(), 1);
+  if (!std) header += '\n[SetUp "1"]\n[FEN "' + fenOf(G.startBoard, G.startSide) + '"]';
+  const root = newNode(G.startBoard, G.startSide, null, null, '');
+  const arrowsAt = k => (arrowSpots.get(G.history.slice(0, k + 1).join()) || []).slice();
+  root.arrows = arrowsAt(0);
+  let node = root;
+  G.log.forEach((l, i) => { node = childFor(node, l.move, l.text); node.arrows = arrowsAt(i + 1); });
+  return writeGame({header, tags: {Result: res}, start: [G.startBoard, G.startSide], root, mainLength: G.log.length}) + '\n';
+}
+/* Replays a PDN text; every move is validated against the rules. */
+function loadText(text) {
+  closeReview();
+  if (/^\s*[WB]:/i.test(text)) return newGame(...parseFen(text));
+  const g = parseGame(text);
+  if (g.problem) throw new Error(g.problem);
+  const line = mainLine(g.root), keep = $('mode').value;
+  $('mode').value = '0';
+  newGame(...g.start);
+  for (const n of line) play(n.move, false);
+  [g.root, ...line].forEach((n, k) => { if (n.arrows.length) arrowSpots.set(G.history.slice(0, k + 1).join(), n.arrows); });
+  arrowSpot = null;
+  $('mode').value = keep; render(); maybeAI();
+}
+
+/* ----- controls ----- */
+LEVELS.forEach((l,i) => $('level').add(new Option(l.name, i)));
+$('level').value = 2;
+$('new').onclick = () => newGame();
+$('mode').onchange = () => { const chosen = $('mode').value; if (review) { closeReview(); $('mode').value = chosen; } cancelAI(); if (humanSide()) $('flip').checked = humanSide() === -1; sel = null; steps = []; render(); maybeAI(); };
+$('level').onchange = () => { showPlayers(); if (busy) { cancelAI(); render(); maybeAI(); } };
+['numbers','flip','help','touch','diag'].forEach(id => $(id).onchange = render);
+$('undo').onclick = () => {
+  cancelAI();
+  do {
+    const p = G.stack.pop(); if (!p) break;
+    Object.assign(G, p); G.log.pop(); G.history.pop();
+  } while (G.stack.length && aiToMove());
+  sel = null; steps = []; hint = null; render(); maybeAI();
+};
+$('hintBtn').onclick = async () => {
+  const my = ticket; flash('Looking for a good move…');
+  const res = await think(3);
+  if (my !== ticket || !res) return;
+  hint = res.move; render(); flash('Hint: ' + notation(res.move, legalMoves(G.board, G.side)));
+};
+$('resign').onclick = () => {
+  cancelAI();
+  const loser = humanSide() || G.side;
+  G.result = {winner: -loser, why: name(loser) + ' resigned'}; sel = null; steps = []; render();
+};
+function agreeDraw() { cancelAI(); G.result = {winner: 0, why: 'agreed'}; sel = null; steps = []; $('offer').style.display = 'none'; render(); }
+$('drawBtn').onclick = () => {
+  const played = sg => G.log.filter(l => l.side === sg).length;
+  if (played(1) < 40 || played(-1) < 40) return flash('A draw may only be proposed after 40 moves by each player.');
+  if (humanSide()) {
+    if (aiToMove()) return flash('Offer the draw on your own turn.');
+    if (evaluate(G.board, -humanSide()) <= 20) agreeDraw(); else flash('The computer declines the draw.');
+  } else {
+    $('offerText').textContent = name(G.side) + ' offers a draw. ' + name(-G.side) + ':';
+    $('offer').style.display = 'flex';
+  }
+};
+$('offerYes').onclick = agreeDraw;
+$('offerNo').onclick = () => { $('offer').style.display = 'none'; };
+$('save').onclick = async () => { try { await store.save(toPDN()); flash('Game saved in this browser.'); } catch (e) { flash('This browser blocked saving. Use Download instead.'); } };
+$('load').onclick = async () => { try { const t = await store.load(); if (!t) return flash('No saved game yet.'); loadText(t); flash('Saved game loaded.'); } catch (e) { flash(e.message); } };
+$('export').onclick = () => { $('pdn').value = toPDN(); };
+$('import').onclick = () => { try { loadText($('pdn').value); } catch (e) { flash(e.message); } };
+$('download').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([toPDN()], {type: 'text/plain'}));
+  a.download = 'draughts-game.pdn'; a.click();
+};
+/* ----- games: load records, list them, and step through one with the engine ----- */
+let games = [], review = null;   // review = {index, ply, mode, notes}
+const RESULTS = new Set(['2-0', '0-2', '1-1', '1-0', '0-1', '0-0']);
+
+/* A game is a tree: root = starting position, children[0] = the line played, further children = variations. */
+const headerLength = text => text.match(/^(?:\s*\[\w+\s+"[^"]*"\])*\s*/)[0].length;
+const newNode = (board, side, parent, move, text) => ({board, side, parent, move, text, children: [], arrows: [], comment: '',
+                                                        depth: parent ? parent.depth + 1 : 0});
+const sameMove = (a, c) => a.from === c.from && a.to === c.to && a.caps.length === c.caps.length && a.caps.every(x => c.caps.includes(x));
+function childFor(node, move, text) {
+  let child = node.children.find(x => sameMove(x.move, move));
+  if (!child) {
+    child = newNode(applyMove(node.board, move), -node.side, node, move, text || notation(move, legalMoves(node.board, node.side)));
+    node.children.push(child);
+  }
+  return child;
+}
+function findMove(node, token) {
+  const nums = token.replace(/[!?]+$/, '').split(/[-x:]/i).map(n => n - 1);
+  return legalMoves(node.board, node.side).find(m => {
+    if (m.from !== nums[0] || m.to !== nums[nums.length-1]) return false;
+    let i = 0; const via = nums.slice(1, -1);
+    for (const s of m.path) if (s === via[i]) i++;
+    return i === via.length || via.every(s => m.caps.includes(s));
+  });
+}
+function addArrow(node, arrow) {
+  if (!node.arrows.some(a => sameSquare(a.from, arrow.from) && sameSquare(a.to, arrow.to))) node.arrows.push(arrow);
+}
+function readComment(node, item) {
+  for (const [, list] of item.matchAll(/\[%cal\s+([^\]]*)\]/g))
+    for (const [, c, from, to] of list.matchAll(/([GRYB])(\d\d)(\d\d)/g))
+      if (RC[from - 1] && RC[to - 1]) addArrow(node, {colour: CODE_COLOUR[c], from: RC[from - 1].slice(), to: RC[to - 1].slice()});
+  for (const [, list] of item.matchAll(/\[%arrows\s+([^\]]*)\]/g))
+    for (const [, c, a, b, d, e] of list.matchAll(/([GRYB])(\d)(\d)(\d)(\d)/g))
+      if (isDark([+a, +b]) && isDark([+d, +e])) addArrow(node, {colour: CODE_COLOUR[c], from: [+a, +b], to: [+d, +e]});
+  const words = item.slice(1, -1).replace(/\[%(?:cal|arrows)\b[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  if (words && !node.comment.includes(words)) node.comment = (node.comment + ' ' + words).trim();
+}
+function mainLine(root) { const out = []; for (let n = root.children[0]; n; n = n.children[0]) out.push(n); return out; }
+
+function parseGame(text) {
+  text = text.trim();
+  const header = text.slice(0, headerLength(text)).trim(), tags = {};
+  for (const m of header.matchAll(/\[(\w+)\s+"([^"]*)"\]/g)) tags[m[1]] = m[2];
+  let start = [startBoard(), 1], problem = '';
+  if (tags.FEN) { try { start = parseFen(tags.FEN); } catch (e) { problem = 'Cannot read the starting position.'; } }
+  const root = newNode(start[0], start[1], null, null, '');
+  const items = text.slice(headerLength(text)).match(/\{[^}]*\}|\(|\)|1\/2\s*-\s*1\/2|\b\d{1,2}(?:[-x:]\d{1,2})+(?![\d-])[!?]*/gi) || [];
+  let node = root, skip = 0;
+  const open = [];
+  for (const item of problem ? [] : items) {
+    if (item === '(') { if (skip) skip++; else { open.push(node); node = node.parent || node; } continue; }
+    if (item === ')') { if (skip) { if (!--skip) node = open.pop(); } else if (open.length) node = open.pop(); continue; }
+    if (skip) continue;
+    if (item[0] === '{') { readComment(node, item); continue; }
+    if (item.includes('/') || RESULTS.has(item.replace(/[!?]+$/, ''))) continue;
+    const move = findMove(node, item);
+    if (move) { node = childFor(node, move, item); continue; }
+    problem = 'A move was left out at move ' + (Math.floor(node.depth / 2) + 1) + ': "' + item + '" is not legal here.';
+    if (!open.length) break;
+    skip = 1;                 /* give up on this variation only */
+  }
+  if (tags.GameType && !/^20\b/.test(tags.GameType)) problem = 'This record is not marked as 10×10 draughts. ' + problem;
+  return {header, tags, start, root, problem, mainLength: +tags.PlyCount || mainLine(root).length};
+}
+
+/* ----- writing a game back as PDN ----- */
+function noteOf(node) {
+  const words = node.comment.replace(/\s+/g, ' ').trim();
+  const number = ([r, c]) => String(SQ[r][c] + 1).padStart(2, '0');
+  const cal = node.arrows.length ? '[%cal ' + node.arrows.map(a => COLOUR_CODE[a.colour] + number(a.from) + number(a.to)).join(',') + ']' : '';
+  const inside = [words, cal].filter(Boolean).join(' ');
+  return inside ? '{' + inside + '}' : '';
+}
+function writeGame(g) {
+  const out = [], offset = g.start[1] === 1 ? 0 : 1;
+  const emit = (n, force) => {
+    const number = Math.floor((n.depth - 1 + offset) / 2) + 1;
+    const prefix = n.parent.side === 1 ? number + '. ' : force ? number + '... ' : '';
+    out.push(prefix + n.text);
+    if (noteOf(n)) out.push(noteOf(n));
+  };
+  const walk = (node, force) => {
+    while (node.children.length) {
+      const [main, ...others] = node.children;
+      emit(main, force);
+      for (const alt of others) { out.push('('); emit(alt, true); walk(alt, !!noteOf(alt)); out.push(')'); }
+      force = others.length > 0 || !!noteOf(main);
+      node = main;
+    }
+  };
+  if (noteOf(g.root)) out.push(noteOf(g.root));
+  walk(g.root, true);
+  out.push(g.tags.Result || '*');
+  let body = '', width = 0;
+  for (const word of out.join(' ').replace(/\( /g, '(').replace(/ \)/g, ')').split(' ')) {
+    if (width && width + word.length > 78) { body += '\n'; width = 0; } else if (width) { body += ' '; width++; }
+    body += word; width += word.length;
+  }
+  /* PlyCount remembers where the game as played ended, if moves have been added after it */
+  let header = g.header.replace(/\n?\[PlyCount "[^"]*"\]/, '');
+  if (mainLine(g.root).length > g.mainLength) header += '\n[PlyCount "' + g.mainLength + '"]';
+  return (header ? header.trim() + '\n\n' : '') + body;
+}
+const identity = g => [g.tags.White, g.tags.Black, g.tags.Date || g.tags.UTCDate, g.tags.Time || g.tags.UTCTime, g.tags.Event, g.tags.Site,
+  g.start.join(), mainLine(g.root).slice(0, g.mainLength).map(n => n.move.from + '-' + n.move.to).join(' ')].join('|');
+/* takes over variations, arrows and comments from another copy of the same game */
+function merge(into, from) {
+  from.arrows.forEach(a => addArrow(into, a));
+  if (from.comment && !into.comment.includes(from.comment)) into.comment = (into.comment + ' ' + from.comment).trim();
+  for (const child of from.children) merge(childFor(into, child.move, child.text), child);
+}
+let lastAdded = null;          // the game most recently added or recognised
+function addGames(text) {
+  const parts = text.includes('[Event ') ? text.split(/(?=\[Event )/) : text.split(/\n\s*\n(?=\s*\[)/);
+  let added = 0; lastAdded = null;
+  for (const part of parts.map(x => x.trim()).filter(Boolean)) {
+    const g = parseGame(part);
+    if (!g.root.children.length) continue;
+    const old = games.find(x => identity(x) === identity(g));
+    if (old) { merge(old.root, g.root); lastAdded = lastAdded || old; }
+    else { games.push(g); added++; lastAdded = lastAdded || g; }
+  }
+  games.sort((a, c) => when(c).localeCompare(when(a)));
+  storeGames();
+  return added;
+}
+const fileText = g => writeGame(g);
+function storeGames() { try { localStorage.setItem('draughts-games', JSON.stringify(games.map(fileText))); }
+  catch (e) { flash('This browser is not keeping your games. Use Save file.'); } }
+const day = g => (g.tags.Date || g.tags.UTCDate || '').replace(/-/g, '.');
+const when = g => day(g) + ' ' + (g.tags.Time || g.tags.UTCTime || '');
+function listGames() {
+  const box = $('gameList'); box.innerHTML = '';
+  const newest = games.map(day).sort().pop();
+  games.forEach((g, i) => {
+    if ($('period').value === 'day' && newest && day(g) !== newest) return;
+    const b = document.createElement('button');
+    /* two lines: when it was played, then who played and the result */
+    b.textContent = [when(g).trim(), [(g.tags.White || 'White') + ' – ' + (g.tags.Black || 'Black'), draughtsScore(g.tags.Result)].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+    b.setAttribute('aria-pressed', !!review && review.index === i);
+    b.onclick = () => openGame(i);
+    box.appendChild(b);
+  });
+  if (!games.length) box.textContent = 'No games loaded yet.';
+}
+function openGame(index) {
+  forgetArrows();
+  const mode = review ? review.mode : $('mode').value;
+  review = {index, node: games[index].root, mode, notes: new Map()};
+  $('mode').value = '0';
+  $('nav').hidden = false;
+  listGames(); goNode(review.node);
+  if (games[index].problem) flash(games[index].problem);
+}
+const onMainLine = n => { for (; n.parent; n = n.parent) if (n.parent.children[0] !== n) return false; return true; };
+/* moves are counted as in the move list: one number for White's move and Black's reply together */
+function plyLabel(g, node) {
+  const offset = g.start[1] === 1 ? 0 : 1, number = ply => Math.floor((ply - 1 + offset) / 2) + 1;
+  const total = number(g.mainLength);
+  if (!node.parent) return 'Start of the game (' + total + ' moves)';
+  const which = number(node.depth) + (onMainLine(node) && node.depth <= g.mainLength ? ' of ' + total : '');
+  return (onMainLine(node) && node.depth <= g.mainLength ? 'Move ' : 'Variation, move ') + which + ', ' + name(node.parent.side) + ': ' + node.text;
+}
+/* show the position at `node` of the game tree */
+function goNode(node) {
+  const g = games[review.index], path = [];
+  for (let n = node; n.parent; n = n.parent) path.unshift(n);
+  review.node = node;
+  cancelAI();
+  const [board, side] = g.start;
+  G = {board, side, startBoard: board.slice(), startSide: side, counters: {kingPlies: 0, end: startEndgame(board, $('diag').checked)},
+       history: [posKey(board, side)], log: [], stack: [], result: null};
+  for (const n of path) {
+    const m = n.move, nb = applyMove(G.board, m);
+    G.stack.push({board: G.board, side: G.side, counters: G.counters, result: null});
+    G.log.push({move: m, side: G.side, text: n.text});
+    G.counters = nextCounters(G.counters, G.board, m, nb, $('diag').checked);
+    G.board = nb; G.side = -G.side; G.history.push(posKey(nb, G.side));
+  }
+  sel = null; steps = []; hint = null; analysedKey = '';
+  const box = $('comment');
+  box.hidden = false; box.value = node.comment;
+  box.placeholder = node.parent ? 'Your text for move ' + node.text : 'Your text for the start of the game';
+  checkEnd(); render();
+  $('ply').textContent = plyLabel(g, node);
+  $('dropLine').disabled = !node.parent || (onMainLine(node) && node.depth <= g.mainLength);
+}
+/* a move played on the board while viewing a game: follow it, adding a variation if it is new */
+function reviewMove(m) {
+  const child = childFor(review.node, m);
+  storeGames();
+  goNode(child);
+}
+function stepBack() { if (review.node.parent) goNode(review.node.parent); }
+function stepOn() { if (review.node.children[0]) goNode(review.node.children[0]); }
+/* the move list of a saved game: one row per move pair, variations on their own lines underneath */
+function showTree(box) {
+  const g = games[review.index], offset = g.start[1] === 1 ? 0 : 1;
+  const span = (into, t, cls) => { const s = document.createElement('span'); s.textContent = t; if (cls) s.className = cls; into.appendChild(s); return s; };
+  const numberOf = n => Math.floor((n.depth - 1 + offset) / 2) + 1;
+  const link = (into, n) => { const s = span(into, n.text, 'jump' + (n === review.node ? ' now' : '')); s.onclick = () => goNode(n); };
+  /* a variation, written as running text */
+  const inline = (line, n, force) => {
+    if (n.parent.side === 1) span(line, numberOf(n) + '. ', 'no'); else if (force) span(line, numberOf(n) + '… ', 'no');
+    link(line, n); line.append(' ');
+    if (n.comment) { span(line, n.comment, 'words'); line.append(' '); }
+  };
+  const walk = (line, node, force) => {
+    while (node.children.length) {
+      const [main, ...others] = node.children;
+      inline(line, main, force);
+      for (const alt of others) { line.append('( '); inline(line, alt, true); walk(line, alt, false); line.append(') '); }
+      force = others.length > 0;
+      node = main;
+    }
+  };
+  let open = false;          /* a row is waiting for Black's move */
+  const textRow = node => {
+    if (!node.comment) return;
+    if (open) { span(box, ''); open = false; }
+    const row = document.createElement('div'); row.className = 'words row-words'; row.textContent = '( ' + node.comment + ' )'; box.appendChild(row);
+  };
+  textRow(g.root);
+  /* everything added by hand stands between brackets, on its own line */
+  const bracket = first => {
+    const line = document.createElement('div'); line.className = 'side';
+    line.append('( '); inline(line, first, true); walk(line, first, false); line.append(')'); box.appendChild(line);
+  };
+  for (let node = g.root; node.children.length; node = node.children[0]) {
+    const [main, ...others] = node.children;
+    if (main.depth > g.mainLength) {        /* moves added after the game ended */
+      if (open) span(box, '');
+      node.children.forEach(bracket); break;
+    }
+    if (node.side === 1) { span(box, numberOf(main) + '.'); link(box, main); open = true; }
+    else { if (!open) { span(box, numberOf(main) + '.'); span(box, '…'); } link(box, main); open = false; }
+    textRow(main);
+    if (!others.length) continue;
+    if (open) { span(box, ''); open = false; }
+    others.forEach(bracket);
+  }
+}
+function closeReview() {
+  if (!review) return;
+  $('mode').value = review.mode; review = null;
+  $('nav').hidden = true; $('comment').hidden = true; listGames();
+}
+/* The explanation box for a saved game holds lines only: moves that beat the one just played by 0.2
+   or more, then the line the engine expects from here. No sentences. */
+function showNote(n, last) {
+  const box = $('why'); box.innerHTML = '';
+  $('verdict').textContent = ''; $('reason').innerHTML = '';
+  const say = t => { const e = document.createElement('p'); e.textContent = t; box.appendChild(e); return e; };
+  const note = l => notation(l.move, legalMoves(l.board, l.side));
+  const moves = n?.moves, think = n?.think;
+  const played = moves?.list.find(x => x.played);
+  if (last && played) {
+    const gain = x => (calibrate(x.score) - calibrate(played.score)) / 100;
+    const better = moves.list.filter(x => !x.played && gain(x) >= 0.195).sort((a, c) => c.score - a.score).slice(0, 3);
+    if (better.length) {
+      const row = say('Better: ');
+      for (const x of better) {
+        const b = document.createElement('button');
+        b.textContent = note({...last, move: x.move}) + (x.score > WIN - 1000 ? ' (wins)' : Math.abs(played.score) > WIN - 1000 ? '' : ' (+' + gain(x).toFixed(2) + ')');
+        b.title = 'Add as a variation';
+        b.onclick = () => { review.node = review.node.parent; reviewMove(x.move); };
+        row.appendChild(b); row.append(' ');
+      }
+    }
+  }
+  if (think) {
+    let number = Math.floor((review.node.depth + (G.startSide === 1 ? 0 : 1)) / 2) + 1;
+    say(think.line.map((l, i) => {
+      const prefix = l.side === 1 ? number + '. ' : i === 0 ? number + '... ' : '';
+      if (l.side === -1) number++;
+      return prefix + note(l);
+    }).join(' '));
+  }
+  if (!think && !G.result) say('…').className = 'busy';   /* only until the first line arrives */
+}
+function reviewAnalyse() {
+  const p = G.stack[G.stack.length-1], l = G.log[G.log.length-1], node = review.node, notes = review.notes;
+  const last = l ? {board: p.board, side: l.side, counters: p.counters, history: G.history.slice(0, -1), move: l.move,
+                    moveNumber: Math.floor((node.depth - 1 + (G.startSide === 1 ? 0 : 1)) / 2) + 1} : null;
+  showNote(notes.get(node), last);
+  if (G.result) return;
+  const src = $('engine').textContent + '\nonmessage = e => reviewer(e.data, m => postMessage(m));';
+  try {
+    analystWorker = new Worker(URL.createObjectURL(new Blob([src], {type: 'text/javascript'})));
+    analystWorker.onmessage = e => {
+      const d = e.data;
+      if (d.type === 'eval') { if (!notes.get(node)?.done) { showEval(d.score); $('verdict').textContent = ''; } }
+      else {
+        const n = notes.get(node) || {};
+        /* when you come back to a position, keep the deeper answer until it is passed again */
+        if (d.type === 'done') n.done = true;
+        else if (!n[d.type] || d.depth > n[d.type].depth || (d.depth === n[d.type].depth && !d.early)) n[d.type] = d;
+        notes.set(node, n); showNote(n, last);
+      }
+    };
+    const base = (G.stack[G.stack.length-2] || p || G).board;
+    analystWorker.postMessage([G.board, G.side, G.counters, G.history, last, $('diag').checked, base]);
+  } catch (e) { flash('Analysis is not available in this browser.'); }
+}
+$('addGames').onclick = () => { if (pasteGame($('gameText').value)) $('gameText').value = ''; };
+async function addFiles(files) {
+  let n = 0;
+  for (const f of files) n += addGames(await f.text());
+  listGames(); flash(n ? n + ' game(s) added.' : 'No new game found in those files.');
+}
+/* paste a game anywhere on the page (or use the button): it is added and opened at once */
+function pasteGame(text) {
+  const say = t => { $('addMsg').textContent = t; flash(t); };
+  if (!text.trim()) return say('The box is empty: paste the game text first.');
+  const n = addGames(text);
+  listGames();
+  const i = games.indexOf(lastAdded);
+  if (i < 0) { say(parseGame(text).problem || 'No moves found in that text.'); return false; }
+  if ($('period').value === 'day' && day(games[i]) !== games.map(day).sort().pop()) $('period').value = 'all';
+  openGame(i);
+  say((n ? n + ' game(s) added and opened.' : 'You already had this game: opened it.') + (games[i].problem ? ' ' + games[i].problem : ''));
+  $('gameList').querySelector('[aria-pressed="true"]')?.scrollIntoView({block: 'nearest'});
+  return true;
+}
+addEventListener('paste', e => {
+  if (/INPUT|TEXTAREA/.test(e.target.tagName) || edit) return;
+  const text = e.clipboardData.getData('text');
+  if (/\[Event |\d\.\s*\d{1,2}[-x]\d/.test(text)) { e.preventDefault(); pasteGame(text); }
+});
+$('pasteBtn').onclick = async () => {
+  try { pasteGame(await navigator.clipboard.readText()); }
+  catch (e) { flash('This browser does not allow the button here. Press Ctrl+V (Cmd+V on a Mac) instead.'); }
+};
+$('gameFiles').onchange = async e => { await addFiles([...e.target.files]); e.target.value = ''; };
+/* game files can be dropped anywhere on the page */
+const carriesFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+addEventListener('dragover', e => { if (carriesFiles(e)) { e.preventDefault(); $('gamesBox').classList.add('drop'); } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('gamesBox').classList.remove('drop'); });
+addEventListener('drop', e => {
+  if (!carriesFiles(e)) return;
+  e.preventDefault(); $('gamesBox').classList.remove('drop');
+  addFiles([...e.dataTransfer.files]);
+});
+$('period').onchange = listGames;
+$('clearGames').onclick = () => { closeReview(); games = []; addGames(''); listGames(); newGame(); };
+$('first').onclick = () => goNode(games[review.index].root);
+$('prev').onclick = stepBack;
+$('next').onclick = stepOn;
+$('lastMove').onclick = () => { let n = review.node; while (n.children[0]) n = n.children[0]; goNode(n); };
+$('comment').oninput = () => {
+  /* braces would end the comment early in the file */
+  review.node.comment = $('comment').value.replace(/\{/g, '(').replace(/\}/g, ')');
+  storeGames();
+  $('moves').innerHTML = ''; showTree($('moves'));
+};
+$('dropLine').onclick = () => {
+  const n = review.node, parent = n.parent;
+  parent.children.splice(parent.children.indexOf(n), 1);
+  storeGames(); goNode(parent);
+};
+$('exitReview').onclick = () => newGame();
+$('saveGame').onclick = () => {
+  const g = games[review.index], a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([fileText(g) + '\n'], {type: 'text/plain'}));
+  a.download = [(g.tags.White || 'White'), 'vs', (g.tags.Black || 'Black'), day(g)].join(' ').replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + '.pdn';
+  a.click();
+};
+addEventListener('keydown', e => {
+  if (!review || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); stepBack(); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); stepOn(); }
+});
+/* ----- arrows: drag with the right mouse button (green; with Ctrl red; with Alt yellow) ----- */
+const ARROW_COLOURS = {green: '#22c55e', red: '#ef4444', yellow: '#facc15', blue: '#3b82f6'};
+let altDrawing = false;
+let arrows = [], drawing = null;   // each arrow: {from: [row, col], to: [row, col]} in board coordinates
+const arrowLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+arrowLayer.id = 'arrows';
+arrowLayer.setAttribute('viewBox', '0 0 10 10');
+arrowLayer.setAttribute('aria-hidden', 'true');
+/* arrows belong to one spot in the game: they vanish after the next move and return if you go back */
+const arrowSpots = new Map();
+let arrowSpot = null;
+/* ----- arrows inside game files -----
+   Same notation as Lidraughts: a comment after the move such as {[%cal G3732,R3328]} - colour
+   (G green, R red, Y yellow, B blue), start square, end square, two digits each.
+   ([%arrows] notes written by an earlier version are still read.) */
+const COLOUR_CODE = {green: 'G', red: 'R', yellow: 'Y', blue: 'B'};
+const CODE_COLOUR = {G: 'green', R: 'red', Y: 'yellow', B: 'blue'};
+/* arrows drawn on a saved game are kept with it */
+function keepArrows() { if (review) storeGames(); }
+
+function forgetArrows() { arrowSpots.clear(); arrowSpot = null; arrows = []; drawing = null; }
+function drawArrows() {
+  const key = G.history.join();
+  if (review) { arrows = review.node.arrows; arrowSpot = null; }
+  else if (key !== arrowSpot) {
+    arrowSpot = key; drawing = null;
+    if (!arrowSpots.has(key)) arrowSpots.set(key, []);
+    arrows = arrowSpots.get(key);
+  }
+  const flip = $('flip').checked;
+  const centre = ([r, c]) => [(flip ? 9 - c : c) + .5, (flip ? 9 - r : r) + .5];
+  arrowLayer.innerHTML = arrows.concat(drawing ? [drawing] : []).map(a => {
+    const [x1, y1] = centre(a.from), [x2, y2] = centre(a.to), len = Math.hypot(x2 - x1, y2 - y1);
+    if (!len) return '';
+    const ux = (x2 - x1) / len, uy = (y2 - y1) / len, bx = x2 - ux * .34, by = y2 - uy * .34;
+    const colour = ARROW_COLOURS[a.colour];
+    return '<g opacity=".82" fill="' + colour + '"><line x1="' + x1 + '" y1="' + y1 + '" x2="' + bx + '" y2="' + by + '" stroke="' + colour + '" stroke-width=".11" stroke-linecap="round"/>' +
+      '<polygon points="' + x2 + ',' + y2 + ' ' + (bx - uy * .19) + ',' + (by + ux * .19) + ' ' + (bx + uy * .19) + ',' + (by - ux * .19) + '"/></g>';
+  }).join('');
+}
+function squareAt(e) {
+  const el = $('board'), box = el.getBoundingClientRect();
+  let c = Math.floor((e.clientX - box.left - el.clientLeft) / el.clientWidth * 10);
+  let r = Math.floor((e.clientY - box.top - el.clientTop) / el.clientHeight * 10);
+  if (r < 0 || r > 9 || c < 0 || c > 9) return null;
+  return $('flip').checked ? [9 - r, 9 - c] : [r, c];
+}
+const isDark = s => !!s && SQ[s[0]][s[1]] >= 0;   /* arrows start and end on dark squares only */
+const sameSquare = (a, b) => a[0] === b[0] && a[1] === b[1];
+function clearArrows() { if (!arrows.length) return; arrows.length = 0; drawing = null; drawArrows(); keepArrows(); }
+$('board').addEventListener('contextmenu', e => e.preventDefault());
+$('board').addEventListener('pointerdown', e => {
+  const s = e.button === 2 && squareAt(e);
+  if (isDark(s)) { e.preventDefault(); drawing = {from: s, to: s, colour: e.altKey ? 'yellow' : e.ctrlKey ? 'red' : 'green'}; altDrawing = e.altKey; }
+});
+addEventListener('pointermove', e => {
+  if (!drawing) return;
+  const s = squareAt(e);
+  if (isDark(s)) { drawing.to = s; drawArrows(); }
+});
+addEventListener('pointerup', e => {
+  if (!drawing || e.button !== 2) return;
+  const a = drawing, s = squareAt(e); drawing = null;
+  if (isDark(s) && !sameSquare(a.from, s)) {
+    const i = arrows.findIndex(x => sameSquare(x.from, a.from) && sameSquare(x.to, s));
+    /* same colour again removes the arrow; another colour repaints it */
+    const same = i >= 0 && arrows[i].colour === a.colour;
+    if (i >= 0) arrows.splice(i, 1);
+    if (!same) arrows.push({from: a.from, to: s, colour: a.colour});
+    keepArrows();
+  }
+  drawArrows();
+});
+/* stop Alt from jumping to the browser's menu after drawing a yellow arrow */
+addEventListener('keyup', e => { if (e.key === 'Alt' && altDrawing) { e.preventDefault(); altDrawing = false; } });
+addEventListener('pointercancel', () => { drawing = null; drawArrows(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !/INPUT|TEXTAREA/.test(e.target.tagName)) clearArrows(); });
+/* a normal (left) click on a light square removes all arrows */
+$('board').addEventListener('click', e => { if (e.target.matches('.sq:not(.dark)')) clearArrows(); });
+/* saved games are read once all the code they need is in place */
+/* one stored entry per game: joining them would run games without headers into each other */
+try { JSON.parse(localStorage.getItem('draughts-games') || '[]').forEach(addGames); } catch (e) {}
+listGames();
+newGame();
+</script>
+</body>
+</html>
