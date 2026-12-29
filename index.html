@@ -96,11 +96,16 @@ aside label select{min-width:0;flex:0 1 auto}
 #loginForm[hidden],#who[hidden],#loginOpen[hidden]{display:none}#cloudMsg{color:var(--mute);margin-top:4px}
 /* students: no engine, no editing tools */
 body.student #whyBox,body.student #meter,body.student #scale,body.student #pasteBtn,body.student #gamesBox details,
-body.student #saveGame,body.student #dropLine,body.student aside section:not(#gamesBox) .row,
-body.student aside section:not(#gamesBox):not(:nth-of-type(2)),
+body.student #saveGame,body.student #dropLine,body.student #settings .row,
+body.student aside section:not(#gamesBox):not(#settings):not(#chatBox),
 body.student aside label:has(#mode),body.student aside label:has(#level),body.student aside label:has(#help),
 body.student aside label:has(#touch),body.student aside label:has(#diag){display:none}
 body.student #comment:placeholder-shown{display:none}
+#chatBox[hidden],#lessonBox[hidden]{display:none}
+#chatLog{height:180px;overflow:auto;margin:8px 0;font-size:14px;overflow-wrap:anywhere}#chatLog p{margin:0 0 4px}
+#chatForm{display:flex;gap:6px}#chatText{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--bg);border:1px solid #777;border-radius:8px;padding:6px 8px}
+#lessonWith{width:100%;margin:4px 0}#account #lessonBox label{display:block;margin-top:4px}
+body.lesson #nav,body.lesson #period,body.lesson #gamesBox:has(#comment:placeholder-shown){display:none}
 </style>
 </head>
 <body>
@@ -123,6 +128,10 @@ body.student #comment:placeholder-shown{display:none}
 </section>
 </div>
 <aside>
+  <section id="chatBox" hidden><strong>Chat</strong>
+    <div id="chatLog" role="log"></div>
+    <form id="chatForm"><input id="chatText" maxlength="500" autocomplete="off" placeholder="Type a message" aria-label="Message"><button type="submit">Send</button></form>
+  </section>
   <section id="gamesBox">
     <button id="pasteBtn">Paste game</button>
     <div id="nav" hidden>
@@ -139,7 +148,7 @@ body.student #comment:placeholder-shown{display:none}
       <div id="addMsg" class="help" role="status"></div>
     </details>
   </section>
-  <section>
+  <section id="settings">
     <label>Opponent <select id="mode"><option value="1">Computer (you play White)</option><option value="-1">Computer (you play Black)</option><option value="0">Two players</option></select></label>
     <label>Level <select id="level"></select></label>
     <label>Square numbers 1–50 <input type="checkbox" id="numbers"></label>
@@ -185,13 +194,20 @@ body.student #comment:placeholder-shown{display:none}
     </form>
     <div id="who" hidden><span id="whoName"></span> <button id="logout">Log out</button></div>
     <div id="cloudMsg" role="status"></div>
+    <div id="lessonBox" hidden><p>Live lesson</p>
+      <select id="lessonWith" aria-label="Student for the lesson"></select>
+      <button id="lessonStart">Start lesson</button>
+      <label><input type="checkbox" id="mayMove"> Student may move</label>
+      <label><input type="checkbox" id="showText"> Show him my text</label>
+      <div id="lessonNote"></div>
+    </div>
     <div id="shareBox"></div>
   </div>
   <select id="period" aria-label="Which games to list"><option value="all">All games</option><option value="day">Last day played</option></select>
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 63</footer>
+<footer>Version 64</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -1739,7 +1755,8 @@ listGames = () => {
     games.filter(g => $('period').value !== 'day' || !newest || day(g) === newest)
       .forEach((g, i) => { if (shares.some(s => s.game_id === links[identity(g)]?.id)) shown[i].textContent += ' · shared'; });
   }
-  showShare();
+  if (isStudent() && lesson) $('gameList').textContent = 'Live lesson in progress.';
+  showShare(); showLesson();
 };
 
 /* ----- teacher: keep shared games up to date, and choose who sees what ----- */
@@ -1815,6 +1832,13 @@ function showShare() {
   }
 }
 
+/* the engine's review of a saved game must stop when the game is closed */
+const ownClose = closeReview;
+closeReview = () => {
+  if (review && analystWorker) { analystWorker.terminate(); analystWorker = null; analysedKey = ''; }
+  ownClose();
+};
+
 /* ----- account box ----- */
 function showAccount() {
   document.body.classList.toggle('student', isStudent());
@@ -1830,6 +1854,7 @@ async function loadCloud() {
     if (isTeacher()) await loadTeacher();
     else {
       const rows = await api('games?select=pdn');
+      if (lesson) return;
       closeReview();
       games = rows.map(r => ({...parseGame(r.pdn), source: r.pdn})).sort((a, c) => when(c).localeCompare(when(a)));
       listGames(); newGame();
@@ -1847,12 +1872,14 @@ $('loginForm').onsubmit = async e => {
     const [me] = await api('profiles?select=is_teacher&id=eq.' + s.id);
     session.teacher = !!me?.is_teacher; keepSession(session);
     $('password').value = '';
-    cancelAI(); closeReview(); showAccount();
-    if (isStudent()) { games = []; newGame(); }
-    listGames(); await loadCloud();
+    cancelAI(); showAccount();
+    if (isStudent()) { closeReview(); games = []; newGame(); }
+    listGames(); await loadCloud(); startListening();
   } catch (err) { keepSession(null); showAccount(); cloudMsg(err.message); }
 };
 $('logout').onclick = async () => {
+  if (isTeacher()) stopLesson(); else say('bye');
+  hangUp();
   if (isTeacher()) await saveNow();
   try { await fetch(SB + '/auth/v1/logout?scope=local', {method: 'POST', headers: {apikey: SB_KEY, Authorization: 'Bearer ' + session.access}}); } catch (e) {}
   keepSession(null);
@@ -1860,9 +1887,168 @@ $('logout').onclick = async () => {
 };
 showAccount();
 if (isStudent()) games = [];
+/* ----- live lesson and chat (Supabase Realtime, one private channel per student) ----- */
+let lesson = null;              // teacher: {student, sent, here}   student: {on, own}
+const link = {ws: null, topic: null, joined: false, ref: 0, join: '', token: '', beat: null, retry: null};
+function wsSend(topic, event, payload) {
+  if (link.ws?.readyState !== 1) return null;
+  const ref = String(++link.ref);
+  link.ws.send(JSON.stringify({topic, event, payload, ref, join_ref: event === 'phx_join' ? ref : link.join}));
+  return ref;
+}
+const say = (event, payload = {}) => { if (link.joined) wsSend(link.topic, 'broadcast', {type: 'broadcast', event, payload}); };
+function hangUp() {
+  clearInterval(link.beat); clearTimeout(link.retry);
+  const ws = link.ws; link.ws = link.topic = null; link.joined = false;
+  if (ws) ws.close();
+}
+function connect(name) {
+  hangUp();
+  const topic = 'realtime:' + name, ws = new WebSocket(SB.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + SB_KEY + '&vsn=1.0.0');
+  link.ws = ws; link.topic = topic;
+  ws.onopen = async () => {
+    try { await api('profiles?select=id&limit=1'); } catch (e) {}          // renews the login if it is about to end
+    if (link.ws !== ws || !session) return;
+    link.token = session.access;
+    link.join = String(link.ref + 1);
+    wsSend(topic, 'phx_join', {config: {broadcast: {self: false, ack: false}, presence: {key: ''}, private: true}, access_token: link.token});
+    link.beat = setInterval(async () => {
+      wsSend('phoenix', 'heartbeat', {});
+      if (session && Date.now() > session.until - 120000) try { session.until = 0; await api('profiles?select=id&limit=1'); } catch (e) {}
+      if (session && session.access !== link.token) { link.token = session.access; wsSend(topic, 'access_token', {access_token: link.token}); }
+    }, 25000);
+  };
+  ws.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (link.ws !== ws || d.topic !== topic) return;
+    if (d.event === 'phx_reply' && d.ref === link.join) {
+      if (d.payload.status === 'ok') { link.joined = true; joinedLesson(); }
+      else cloudMsg('The live lesson is not available: ' + (d.payload.response?.reason || 'refused') + ' (has lesson.sql been run?)');
+    } else if (d.event === 'broadcast') hear(d.payload.event, d.payload.payload || {});
+    else if (d.event === 'phx_error' || d.event === 'phx_close') ws.close();
+  };
+  ws.onclose = () => {
+    if (link.ws !== ws) return;
+    clearInterval(link.beat); link.joined = false;
+    link.retry = setTimeout(() => connect(name), 3000);
+  };
+}
+
+/* what the student is shown: the moves up to the position on the teacher's board, and nothing else */
+function snapshot() {
+  if (edit || animating) return null;
+  const game = review && games[review.index], path = [];
+  if (review) for (let n = review.node; n.parent; n = n.parent) path.unshift(n.move);
+  else path.push(...G.log.map(l => l.move));
+  const start = game ? game.start : [G.startBoard, G.startSide];
+  let header = game ? game.header : '[GameType "20"]';
+  if (!game && posKey(...start) !== posKey(startBoard(), 1)) header += '\n[SetUp "1"]\n[FEN "' + fenOf(...start) + '"]';
+  const root = newNode(start[0], start[1], null, null, '');
+  let node = root;
+  for (const m of path) node = childFor(node, m);
+  node.arrows = arrows.slice();
+  if (review && $('showText').checked) node.comment = review.node.comment;
+  return {pdn: writeGame({header, tags: {}, start, root, mainLength: path.length}), move: $('mayMove').checked};
+}
+setInterval(() => {
+  if (!isTeacher() || !lesson || !link.joined) return;
+  const s = snapshot();
+  if (!s) return;
+  const text = JSON.stringify([s.pdn, s.move]);
+  if (text !== lesson.sent) { lesson.sent = text; say('state', s); }
+}, 300);
+
+function joinedLesson() {
+  if (isTeacher()) { lesson.sent = ''; lessonNote('Waiting for ' + lesson.student.email + '…'); say('ask'); }
+  else say('hello');
+}
+function hear(event, data) {
+  if (event === 'chat') return addChat(data.from, data.text);
+  if (isTeacher()) {
+    if (!lesson) return;
+    if (event === 'hello') { lesson.sent = ''; lessonNote(lesson.student.email + ' is here.'); }
+    if (event === 'bye') lessonNote(lesson.student.email + ' has left.');
+    if (event === 'move' && $('mayMove').checked && !edit && !animating) {
+      const m = legalMoves(G.board, G.side).find(x => sameMove(x, data));
+      if (m) { if (review) reviewMove(m); else play(m, false); }
+    }
+  } else {
+    if (event === 'ask') say('hello');
+    if (event === 'state') showLessonPosition(data);
+    if (event === 'end') leaveLesson();
+  }
+}
+
+/* ----- student's side ----- */
+function showLessonPosition(s) {
+  if (!lesson) { closeReview(); lesson = {on: true, own: games}; $('chatLog').innerHTML = ''; }
+  $('chatBox').hidden = false; document.body.classList.add('lesson');
+  lesson.move = s.move;
+  const g = parseGame(s.pdn);
+  games = [g];
+  ownOpen(0);
+  let node = g.root;
+  while (node.children[0]) node = node.children[0];
+  goNode(node);
+  $('ply').textContent = '';
+  cloudMsg(s.move ? 'Live lesson: your teacher lets you move.' : 'Live lesson: watch the board.');
+}
+function leaveLesson() {
+  if (!lesson) return;
+  closeReview(); games = lesson.own; lesson = null;
+  $('chatBox').hidden = true; document.body.classList.remove('lesson');
+  listGames(); newGame(); cloudMsg('The lesson has ended.');
+}
+const ownReviewMove = reviewMove;
+reviewMove = m => {
+  if (!isStudent() || !lesson) return ownReviewMove(m);
+  if (lesson.move) say('move', {from: m.from, to: m.to, caps: m.caps});
+  goNode(review.node);          // the board changes when the teacher's page answers
+};
+
+/* ----- teacher's side ----- */
+const lessonNote = t => { $('lessonNote').textContent = t; };
+function showLesson() {
+  $('lessonBox').hidden = !isTeacher() || !students.length;
+  if (!isTeacher() || lesson) return;
+  const pick = $('lessonWith'), was = pick.value;
+  pick.innerHTML = '';
+  for (const s of students) pick.add(new Option(s.email, s.id));
+  if (was) pick.value = was;
+}
+function stopLesson() {
+  if (!lesson) return;
+  say('end'); hangUp(); lesson = null;
+  $('chatBox').hidden = true; $('lessonStart').textContent = 'Start lesson'; $('lessonWith').disabled = false; lessonNote('');
+}
+$('lessonStart').onclick = () => {
+  if (lesson) return stopLesson();
+  lesson = {student: students.find(s => s.id === $('lessonWith').value), sent: ''};
+  $('chatLog').innerHTML = ''; $('chatBox').hidden = false;
+  $('lessonStart').textContent = 'Stop lesson'; $('lessonWith').disabled = true; lessonNote('Connecting…');
+  connect('lesson:' + lesson.student.id);
+};
+
+/* ----- chat ----- */
+function addChat(from, text) {
+  const p = document.createElement('p'), b = document.createElement('b');
+  b.textContent = String(from).slice(0, 60) + ': ';
+  p.append(b, String(text).slice(0, 500));
+  $('chatLog').appendChild(p); $('chatLog').scrollTop = $('chatLog').scrollHeight;
+}
+$('chatForm').onsubmit = e => {
+  e.preventDefault();
+  const text = $('chatText').value.trim();
+  if (!text) return;
+  if (!link.joined) return addChat('Not sent', 'not connected yet');
+  const from = session.email.split('@')[0];
+  say('chat', {from, text}); addChat(from, text); $('chatText').value = '';
+};
+addEventListener('pagehide', () => say(isTeacher() ? 'end' : 'bye'));
+function startListening() { if (session && !session.teacher) connect('lesson:' + session.id); }
 listGames();
 newGame();
-if (session) loadCloud();
+if (session) loadCloud().then(startListening);
 </script>
 </body>
 </html>
