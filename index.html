@@ -210,7 +210,7 @@ body.lesson #nav,body.lesson #period{display:none}
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 69</footer>
+<footer>Version 70</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -1879,12 +1879,12 @@ async function loadCloud() {
   try {
     if (isTeacher()) await loadTeacher();
     else {
-      const rows = await api('games?select=id,pdn');
+      const rows = await api('games?select=id,pdn,updated_at');
       let mine = [];
       try { mine = await api('answers?select=game_id,notes'); } catch (e) { setTimeout(() => cloudMsg('Answers cannot be saved yet: ' + e.message), 0); }
       if (lesson) return;
       closeReview();
-      games = rows.map(r => ({...parseGame(r.pdn), source: r.pdn, id: r.id, notes: mine.find(a => a.game_id === r.id)?.notes || []})).sort((a, c) => when(c).localeCompare(when(a)));
+      games = rows.map(r => ({...parseGame(r.pdn), source: r.pdn, id: r.id, updated: r.updated_at, notes: mine.find(a => a.game_id === r.id)?.notes || []})).sort((a, c) => when(c).localeCompare(when(a)));
       listGames(); newGame();
     }
     cloudMsg('');
@@ -2202,7 +2202,11 @@ async function loadAnswers(game) {
     const rows = await api('answers?select=game_id,student_id,notes&game_id=eq.' + id);
     answers = [...answers.filter(a => a.game_id !== id), ...rows];
   } catch (e) { return cloudMsg('Answers could not be read (has answers.sql been run?): ' + e.message); }
-  if (!review || games[review.index] !== game) return;
+  layAnswers(game);
+}
+function layAnswers(game) {
+  const id = links[identity(game)]?.id;
+  if (!id || !review || games[review.index] !== game) return;
   const path = [];
   for (let n = review.node; n.parent; n = n.parent) path.unshift(n.move);
   removeAnswers(game.root);
@@ -2210,7 +2214,9 @@ async function loadAnswers(game) {
     applyNotes(game.root, a.notes, (students.find(s => s.id === a.student_id)?.email || 'student').split('@')[0], true);
   let node = game.root;
   for (const m of path) node = node.children.find(c => sameMove(c.move, m)) || node;
-  goNode(node); listGames();
+  if (node !== review.node) goNode(node);
+  else { $('moves').innerHTML = ''; showTree($('moves')); }
+  listGames();
 }
 function showAnswerNote(box) {
   const id = links[identity(games[review.index])]?.id;
@@ -2228,6 +2234,49 @@ function showAnswerNote(box) {
     p.appendChild(drop); box.appendChild(p);
   }
 }
+/* ----- look for news every 10 seconds, and when you come back to the page ----- */
+let checking = false;
+const stamp = list => JSON.stringify(list.map(x => [x.game_id || x.id, x.student_id || '', x.updated || x.updated_at]).sort());
+async function checkForNews() {
+  if (!session || checking || document.hidden || lesson?.on) return;
+  checking = true;
+  try {
+    if (isTeacher()) {
+      const rows = await api('answers?select=game_id,student_id,notes,updated_at');
+      if (stamp(rows) !== stamp(answers) && !dirtyTeacher()) {
+        answers = rows;
+        if (review) layAnswers(games[review.index]);
+        listGames();
+      }
+    } else if (stamp(await api('games?select=id,updated_at')) !== stamp(games)) {
+      const rows = await api('games?select=id,pdn,updated_at');
+      if (lesson || !isStudent()) return;
+      const open = review && games[review.index], path = review ? pathTo(review.node) : [];
+      games = rows.map(r => {
+        const g = {...parseGame(r.pdn), source: r.pdn, id: r.id, updated: r.updated_at, notes: games.find(x => x.id === r.id)?.notes || []};
+        if (open?.id === r.id) applyNotes(g.root, g.notes, myName());
+        return g;
+      }).sort((a, c) => when(c).localeCompare(when(a)));
+      if (open) {
+        const i = games.findIndex(g => g.id === open.id);
+        if (i < 0) { closeReview(); newGame(); }
+        else {
+          review.index = i;
+          let node = games[i].root;
+          for (const m of path) node = node.children.find(c => sameMove(c.move, m)) || node;
+          goNode(node);
+        }
+      }
+      listGames(); cloudMsg('Updated by your teacher.');
+    }
+  } catch (e) { /* no connection just now: try again next time */ }
+  finally { checking = false; }
+}
+/* do not redraw under the teacher's hands while he is typing */
+const dirtyTeacher = () => document.activeElement === $('comment');
+setInterval(checkForNews, 10000);
+document.addEventListener('visibilitychange', checkForNews);
+addEventListener('focus', checkForNews);
 listGames();
 newGame();
 if (session) loadCloud().then(startListening);
