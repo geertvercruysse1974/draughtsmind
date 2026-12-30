@@ -17,6 +17,8 @@ main{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;align-items:fle
 #whyBox{height:176px;overflow:auto;padding:8px 12px}
 #comment{display:block;margin-top:8px;width:100%;resize:vertical;font:inherit;color:var(--ink);background:var(--bg);border:1px solid #777;border-radius:8px;padding:6px 8px}
 #comment[hidden]{display:none}
+#answer{display:block;margin-top:8px;width:100%;resize:vertical;font:inherit;color:var(--ink);background:var(--bg);border:2px solid #5b9bd5;border-radius:8px;padding:6px 8px}#answer[hidden]{display:none}
+#moves .mine,#moves .side span.mine,#moves .side span.words.mine{color:#6fb3ff;font-style:normal}#moves span.mine.now{color:var(--accent)}
 #board{flex:1}
 #meter{position:relative;width:16px;flex:none;background:#111;border:1px solid #777;border-radius:5px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
 #meterWhite{background:#f3eee0;height:50%;transition:height .6s}
@@ -96,7 +98,7 @@ aside label select{min-width:0;flex:0 1 auto}
 #loginForm[hidden],#who[hidden],#loginOpen[hidden]{display:none}#cloudMsg{color:var(--mute);margin-top:4px}
 /* students: no engine, no editing tools */
 body.student #whyBox,body.student #meter,body.student #scale,body.student #pasteBtn,body.student #gamesBox details,
-body.student #saveGame,body.student #dropLine,body.student #settings .row,
+body.student #saveGame,body.student #settings .row,
 body.student aside section:not(#gamesBox):not(#settings):not(#chatBox),
 body.student aside label:has(#mode),body.student aside label:has(#level),body.student aside label:has(#help),
 body.student aside label:has(#touch),body.student aside label:has(#diag){display:none}
@@ -140,6 +142,7 @@ body.lesson #nav,body.lesson #period,body.lesson #gamesBox:has(#comment:placehol
       <div id="ply"></div>
     </div>
     <textarea id="comment" rows="4" hidden aria-label="Your comment on this move"></textarea>
+    <textarea id="answer" rows="3" hidden aria-label="Your answer"></textarea>
     <details><summary>Add games</summary>
       <p class="help">Save your games from <a href="https://www.playok.com/en/stat.phtml?u=oceane1950&amp;g=cp&amp;sk=2" target="_blank" rel="noopener">PlayOK</a>, then drag the files onto this page, choose them here or paste the text.</p>
       <input type="file" id="gameFiles" accept=".pdn,.txt" multiple aria-label="Game files">
@@ -207,7 +210,7 @@ body.lesson #nav,body.lesson #period,body.lesson #gamesBox:has(#comment:placehol
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 67</footer>
+<footer>Version 68</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -1162,7 +1165,7 @@ function parseFen(text) {
   return [board, parts[0].toUpperCase() === 'W' ? 1 : -1];
 }
 function toPDN() {
-  if (review) return fileText(games[review.index]) + '\n';
+  if (review) return writeGame(games[review.index], true) + '\n';
   const res = !G.result ? '*' : G.result.winner === 1 ? '2-0' : G.result.winner === -1 ? '0-2' : '1-1';
   let header = '[Event "Casual game"]\n[GameType "20"]\n[Result "' + res + '"]';
   const std = posKey(G.startBoard, G.startSide) === posKey(startBoard(), 1);
@@ -1306,31 +1309,36 @@ function parseGame(text) {
 }
 
 /* ----- writing a game back as PDN ----- */
-function noteOf(node) {
-  const words = node.comment.replace(/\s+/g, ' ').trim();
+function noteOf(node, all) {
+  let extra = '';
+  if (all) extra = node.answer || (node.mine && !node.parent?.mine ? node.mine + ':' : '');
+  const words = [node.comment, extra].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const number = ([r, c]) => String(SQ[r][c] + 1).padStart(2, '0');
   const cal = node.arrows.length ? '[%cal ' + node.arrows.map(a => COLOUR_CODE[a.colour] + number(a.from) + number(a.to)).join(',') + ']' : '';
   const inside = [words, cal].filter(Boolean).join(' ');
   return inside ? '{' + inside + '}' : '';
 }
-function writeGame(g) {
+function writeGame(g, all) {
+  const kids = n => all ? n.children : n.children.filter(c => !c.mine);
+  let mainCount = 0;
+  for (let n = g.root; kids(n).length; n = kids(n)[0]) mainCount++;
   const out = [], offset = g.start[1] === 1 ? 0 : 1;
   const emit = (n, force) => {
     const number = Math.floor((n.depth - 1 + offset) / 2) + 1;
     const prefix = n.parent.side === 1 ? number + '. ' : force ? number + '... ' : '';
     out.push(prefix + n.text);
-    if (noteOf(n)) out.push(noteOf(n));
+    if (noteOf(n, all)) out.push(noteOf(n, all));
   };
   const walk = (node, force) => {
-    while (node.children.length) {
-      const [main, ...others] = node.children;
+    while (kids(node).length) {
+      const [main, ...others] = kids(node);
       emit(main, force);
-      for (const alt of others) { out.push('('); emit(alt, true); walk(alt, !!noteOf(alt)); out.push(')'); }
-      force = others.length > 0 || !!noteOf(main);
+      for (const alt of others) { out.push('('); emit(alt, true); walk(alt, !!noteOf(alt, all)); out.push(')'); }
+      force = others.length > 0 || !!noteOf(main, all);
       node = main;
     }
   };
-  if (noteOf(g.root)) out.push(noteOf(g.root));
+  if (noteOf(g.root, all)) out.push(noteOf(g.root, all));
   walk(g.root, true);
   out.push(g.tags.Result || '*');
   let body = '', width = 0;
@@ -1340,7 +1348,7 @@ function writeGame(g) {
   }
   /* PlyCount remembers where the game as played ended, if moves have been added after it */
   let header = g.header.replace(/\n?\[PlyCount "[^"]*"\]/, '');
-  if (mainLine(g.root).length > g.mainLength) header += '\n[PlyCount "' + g.mainLength + '"]';
+  if (mainCount > g.mainLength) header += '\n[PlyCount "' + g.mainLength + '"]';
   return (header ? header.trim() + '\n\n' : '') + body;
 }
 const identity = g => [g.tags.White, g.tags.Black, g.tags.Date || g.tags.UTCDate, g.tags.Time || g.tags.UTCTime, g.tags.Event, g.tags.Site,
@@ -1424,6 +1432,8 @@ function goNode(node) {
   box.hidden = false; box.value = node.comment;
   box.placeholder = isStudent() ? ' ' : node.parent ? 'Your text for move ' + node.text : 'Your text for the start of the game';
   checkEnd(); render();
+  if (isStudent()) $('dropLine').disabled = !node.mine;
+  showAnswerBox(node);
   $('ply').textContent = plyLabel(g, node);
   $('dropLine').disabled = !node.parent || (onMainLine(node) && node.depth <= g.mainLength);
 }
@@ -1440,12 +1450,14 @@ function showTree(box) {
   const g = games[review.index], offset = g.start[1] === 1 ? 0 : 1;
   const span = (into, t, cls) => { const s = document.createElement('span'); s.textContent = t; if (cls) s.className = cls; into.appendChild(s); return s; };
   const numberOf = n => Math.floor((n.depth - 1 + offset) / 2) + 1;
-  const link = (into, n) => { const s = span(into, n.text, 'jump' + (n === review.node ? ' now' : '')); s.onclick = () => goNode(n); };
+  const link = (into, n) => { const s = span(into, n.text, 'jump' + (n === review.node ? ' now' : '') + (n.mine ? ' mine' : '')); s.onclick = () => goNode(n); };
   /* a variation, written as running text */
   const inline = (line, n, force) => {
     if (n.parent.side === 1) span(line, numberOf(n) + '. ', 'no'); else if (force) span(line, numberOf(n) + '… ', 'no');
+    if (n.mine && !n.parent.mine) span(line, n.mine + ': ', 'mine');
     link(line, n); line.append(' ');
     if (n.comment) { span(line, n.comment, 'words'); line.append(' '); }
+    if (n.answer) { span(line, signed(n), 'words mine'); line.append(' '); }
   };
   const walk = (line, node, force) => {
     while (node.children.length) {
@@ -1458,9 +1470,11 @@ function showTree(box) {
   };
   let open = false;          /* a row is waiting for Black's move */
   const textRow = node => {
-    if (!node.comment) return;
-    if (open) { span(box, ''); open = false; }
-    const row = document.createElement('div'); row.className = 'words row-words'; row.textContent = '( ' + node.comment + ' )'; box.appendChild(row);
+    for (const [text, cls] of [[node.comment, ''], [node.answer && signed(node), ' mine']]) {
+      if (!text) continue;
+      if (open) { span(box, ''); open = false; }
+      const row = document.createElement('div'); row.className = 'words row-words' + cls; row.textContent = '( ' + text + ' )'; box.appendChild(row);
+    }
   };
   textRow(g.root);
   /* everything added by hand stands between brackets, on its own line */
@@ -1485,7 +1499,7 @@ function showTree(box) {
 function closeReview() {
   if (!review) return;
   $('mode').value = review.mode; review = null;
-  $('nav').hidden = true; $('comment').hidden = true; listGames();
+  $('nav').hidden = true; $('comment').hidden = true; $('answer').hidden = true; listGames();
 }
 /* The explanation box for a saved game holds lines only: moves that beat the one just played by 0.2
    or more, then the line the engine expects from here. No sentences. */
@@ -1591,6 +1605,7 @@ $('next').onclick = stepOn;
 $('lastMove').onclick = () => { let n = review.node; while (n.children[0]) n = n.children[0]; goNode(n); };
 $('comment').oninput = () => {
   /* braces would end the comment early in the file */
+  adopt(review.node);
   review.node.comment = $('comment').value.replace(/\{/g, '(').replace(/\}/g, ')');
   storeGames();
   $('moves').innerHTML = ''; showTree($('moves'));
@@ -1603,7 +1618,7 @@ $('dropLine').onclick = () => {
 $('exitReview').onclick = () => newGame();
 $('saveGame').onclick = () => {
   const g = games[review.index], a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([fileText(g) + '\n'], {type: 'text/plain'}));
+  a.href = URL.createObjectURL(new Blob([writeGame(g, true) + '\n'], {type: 'text/plain'}));
   a.download = [(g.tags.White || 'White'), 'vs', (g.tags.Black || 'Black'), day(g)].join(' ').replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + '.pdn';
   a.click();
 };
@@ -1716,7 +1731,7 @@ async function authCall(grant, body) {
   return {access: d.access_token, refresh: d.refresh_token, until: Date.now() + d.expires_in * 1000, id: d.user.id, email: d.user.email, teacher: session?.teacher};
 }
 let refreshing = null;
-async function api(path, method = 'GET', body) {
+async function api(path, method = 'GET', body, prefer) {
   if (!session) throw new Error('Not logged in.');
   if (Date.now() > session.until - 60000) {
     refreshing = refreshing || authCall('refresh_token', {refresh_token: session.refresh}).then(keepSession)
@@ -1725,7 +1740,7 @@ async function api(path, method = 'GET', body) {
     await refreshing;
   }
   const headers = {apikey: SB_KEY, Authorization: 'Bearer ' + session.access, 'Content-Type': 'application/json'};
-  if (method === 'POST') headers.Prefer = 'return=representation';
+  if (method === 'POST') headers.Prefer = prefer || 'return=representation';
   const r = await fetch(SB + '/rest/v1/' + path, {method, headers, body: body && JSON.stringify(body)});
   const text = await r.text(), d = text ? JSON.parse(text) : null;
   if (!r.ok) throw new Error(d?.message || 'Supabase answered ' + r.status + '.');
@@ -1734,7 +1749,7 @@ async function api(path, method = 'GET', body) {
 
 /* ----- what a student may do: look, step through, try moves. No engine, nothing saved. ----- */
 const ownStore = storeGames, ownOpen = openGame, ownAnalyse = analysePosition, ownAdd = addGames, ownPaste = pasteGame, ownList = listGames;
-storeGames = () => { if (isStudent()) return; ownStore(); if (isTeacher()) saveSoon(); };
+storeGames = () => { if (isStudent()) return saveAnswerSoon(); ownStore(); if (isTeacher()) saveSoon(); };
 addGames = text => isStudent() ? 0 : ownAdd(text);
 pasteGame = text => isStudent() ? false : ownPaste(text);
 analysePosition = () => {
@@ -1744,8 +1759,13 @@ analysePosition = () => {
 };
 openGame = index => {
   /* a student always gets the game as the teacher saved it, without his own earlier tries */
-  if (isStudent() && games[index].source) games[index] = {...parseGame(games[index].source), source: games[index].source};
+  const old = games[index];
+  if (isStudent() && old.source) {
+    games[index] = {...parseGame(old.source), source: old.source, id: old.id, notes: old.notes};
+    applyNotes(games[index].root, old.notes, myName());
+  }
   ownOpen(index); showShare();
+  if (isTeacher()) loadAnswers(games[index]);
 };
 listGames = () => {
   ownList();
@@ -1753,7 +1773,11 @@ listGames = () => {
   if (isTeacher()) {
     const shown = [...$('gameList').querySelectorAll('button')], newest = games.map(day).sort().pop();
     games.filter(g => $('period').value !== 'day' || !newest || day(g) === newest)
-      .forEach((g, i) => { if (shares.some(s => s.game_id === links[identity(g)]?.id)) shown[i].textContent += ' · shared'; });
+      .forEach((g, i) => {
+        const id = links[identity(g)]?.id;
+        if (shares.some(s => s.game_id === id)) shown[i].textContent += ' · shared';
+        if (answers.some(a => a.game_id === id && a.notes.length)) shown[i].textContent += ' · answered';
+      });
   }
   if (isStudent() && lesson) $('gameList').textContent = 'Live lesson in progress.';
   showShare(); showLesson();
@@ -1778,6 +1802,7 @@ async function loadTeacher() {
   const [rows, sh, people] = await Promise.all([api('games?select=id,pdn'), api('shares?select=game_id,student_id'),
                                                 api('profiles?select=id,email&is_teacher=eq.false&order=email')]);
   shares = sh; students = people;
+  try { answers = await api('answers?select=game_id,student_id,notes'); } catch (e) { answers = []; }
   const open = review && games[review.index];
   for (const row of rows) {
     const online = parseGame(row.pdn), key = identity(online), i = games.findIndex(g => identity(g) === key);
@@ -1817,6 +1842,7 @@ function showShare() {
   const add = t => { const p = document.createElement('p'); p.textContent = t; box.appendChild(p); };
   if (!review) return add('Open a game to share it.');
   if (!students.length) return add('No student logins yet.');
+  showAnswerNote(box);
   add('Share the open game with:');
   const game = games[review.index];
   for (const s of students) {
@@ -1853,10 +1879,12 @@ async function loadCloud() {
   try {
     if (isTeacher()) await loadTeacher();
     else {
-      const rows = await api('games?select=pdn');
+      const rows = await api('games?select=id,pdn');
+      let mine = [];
+      try { mine = await api('answers?select=game_id,notes'); } catch (e) { setTimeout(() => cloudMsg('Answers cannot be saved yet: ' + e.message), 0); }
       if (lesson) return;
       closeReview();
-      games = rows.map(r => ({...parseGame(r.pdn), source: r.pdn})).sort((a, c) => when(c).localeCompare(when(a)));
+      games = rows.map(r => ({...parseGame(r.pdn), source: r.pdn, id: r.id, notes: mine.find(a => a.game_id === r.id)?.notes || []})).sort((a, c) => when(c).localeCompare(when(a)));
       listGames(); newGame();
     }
     cloudMsg('');
@@ -1878,6 +1906,7 @@ $('loginForm').onsubmit = async e => {
   } catch (err) { keepSession(null); showAccount(); cloudMsg(err.message); }
 };
 $('logout').onclick = async () => {
+  if (isStudent()) await sendAnswers();
   if (isTeacher()) stopLesson(); else say('bye');
   hangUp();
   if (isTeacher()) await saveNow();
@@ -1947,7 +1976,7 @@ function snapshot() {
   let pdn;
   if (review) {
     for (let n = review.node; n.parent; n = n.parent) path.unshift(n.move);
-    pdn = writeGame(games[review.index]);
+    pdn = writeGame(games[review.index], true);
   } else {                      // a game on the live board: the moves played so far
     const root = newNode(G.startBoard, G.startSide, null, null, '');
     let node = root;
@@ -2010,9 +2039,13 @@ function leaveLesson() {
   $('chatBox').hidden = true; document.body.classList.remove('lesson');
   listGames(); newGame(); cloudMsg('The lesson has ended.');
 }
-const ownReviewMove = reviewMove;
 reviewMove = m => {
-  if (!isStudent() || !lesson) return ownReviewMove(m);
+  if (!lesson || !isStudent()) {
+    const node = review.node, fresh = !node.children.some(c => sameMove(c.move, m)), child = childFor(node, m);
+    if (fresh && isStudent()) child.mine = myName();
+    if (fresh && isTeacher()) adopt(node);
+    storeGames(); goNode(child); return;
+  }
   if (lesson.move) say('move', {from: m.from, to: m.to, caps: m.caps, at: posKey(G.board, G.side)});
   goNode(review.node);          // the board changes when the teacher's page answers
 };
@@ -2057,6 +2090,113 @@ $('chatForm').onsubmit = e => {
 };
 addEventListener('pagehide', () => say(isTeacher() ? 'end' : 'bye'));
 function startListening() { if (session && !session.teacher) connect('lesson:' + session.id); }
+/* ----- students' answers -----
+   A student's moves and text are kept apart from the teacher's game: a list of {path, text} laid over it.
+   In the tree they carry node.mine / node.answer, and writeGame leaves "mine" moves out of files and shared copies. */
+let answers = [];                 // teacher: rows from Supabase
+const dirty = new Map();          // student: game id -> notes still to be sent
+let answerTimer = null;
+const slim = m => ({from: m.from, to: m.to, caps: m.caps});
+function collectNotes(root) {
+  const out = [];
+  const walk = (n, path) => {
+    if (n.mine || n.answer) out.push({path, text: n.answer || ''});
+    n.children.forEach(c => walk(c, [...path, slim(c.move)]));
+  };
+  walk(root, []);
+  return out;
+}
+const myName = () => session.email.split('@')[0];
+function applyNotes(root, notes, who, prefix) {
+  for (const note of notes || []) {
+    let node = root;
+    for (const m of note.path) {
+      let child = node.children.find(c => sameMove(c.move, m));
+      if (!child) {
+        const legal = legalMoves(node.board, node.side).find(x => sameMove(x, m));
+        if (!legal) { node = null; break; }          // the teacher changed the game under this line
+        child = childFor(node, legal); child.mine = who;
+      }
+      node = child;
+    }
+    if (node && note.text && !node.comment.includes(who + ': ' + note.text))
+      node.answer = prefix ? [node.answer, who + ': ' + note.text].filter(Boolean).join(' · ') : note.text;
+  }
+}
+function removeAnswers(node) {
+  node.children = node.children.filter(c => !c.mine);
+  delete node.answer;
+  node.children.forEach(removeAnswers);
+}
+/* when the teacher continues or comments on a student's line, it becomes part of the teacher's game */
+function adopt(node) { for (; node; node = node.parent) delete node.mine; }
+
+function saveAnswerSoon() {
+  const g = review && games[review.index];
+  if (!g?.id || lesson) return;
+  g.notes = collectNotes(g.root);
+  dirty.set(g.id, g.notes);
+  clearTimeout(answerTimer); answerTimer = setTimeout(sendAnswers, 1000);
+}
+async function sendAnswers() {
+  clearTimeout(answerTimer);
+  for (const [id, notes] of [...dirty]) {
+    try {
+      await api('answers?on_conflict=game_id,student_id', 'POST', {game_id: id, student_id: session.id, notes, updated_at: new Date().toISOString()},
+                'resolution=merge-duplicates,return=minimal');
+      if (dirty.get(id) === notes) dirty.delete(id);
+      cloudMsg('Saved for your teacher.');
+    } catch (e) { cloudMsg('Your answer is not saved yet: ' + e.message); answerTimer = setTimeout(sendAnswers, 8000); }
+  }
+}
+const signed = n => isStudent() ? myName() + ': ' + n.answer : n.answer;
+function showAnswerBox(node) {
+  const box = $('answer'), on = isStudent() && !lesson;
+  box.hidden = !on;
+  if (!on) return;
+  box.value = node.answer || '';
+  box.placeholder = node.parent ? 'Your answer for move ' + node.text : 'Your question about this game';
+}
+$('answer').oninput = () => {
+  review.node.answer = $('answer').value;
+  saveAnswerSoon();
+  $('moves').innerHTML = ''; showTree($('moves'));
+};
+
+/* teacher: fetch and lay the answers over the open game */
+async function loadAnswers(game) {
+  const id = links[identity(game)]?.id;
+  if (!id) return;
+  try {
+    const rows = await api('answers?select=game_id,student_id,notes&game_id=eq.' + id);
+    answers = [...answers.filter(a => a.game_id !== id), ...rows];
+  } catch (e) { return cloudMsg('Answers could not be read (has answers.sql been run?): ' + e.message); }
+  if (!review || games[review.index] !== game) return;
+  const path = [];
+  for (let n = review.node; n.parent; n = n.parent) path.unshift(n.move);
+  removeAnswers(game.root);
+  for (const a of answers.filter(a => a.game_id === id))
+    applyNotes(game.root, a.notes, (students.find(s => s.id === a.student_id)?.email || 'student').split('@')[0], true);
+  let node = game.root;
+  for (const m of path) node = node.children.find(c => sameMove(c.move, m)) || node;
+  goNode(node); listGames();
+}
+function showAnswerNote(box) {
+  const id = links[identity(games[review.index])]?.id;
+  for (const a of answers.filter(a => a.game_id === id && a.notes.length)) {
+    const email = students.find(s => s.id === a.student_id)?.email || 'student';
+    const p = document.createElement('p'), drop = document.createElement('button');
+    p.textContent = email + ' answered (in blue in the Moves list). ';
+    drop.textContent = 'Clear his answer';
+    drop.onclick = async () => {
+      try { await api('answers?game_id=eq.' + id + '&student_id=eq.' + a.student_id, 'DELETE'); }
+      catch (e) { return cloudMsg('That did not work: ' + e.message); }
+      answers = answers.filter(x => x !== a);
+      loadAnswers(games[review.index]);
+    };
+    p.appendChild(drop); box.appendChild(p);
+  }
+}
 listGames();
 newGame();
 if (session) loadCloud().then(startListening);
