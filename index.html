@@ -96,7 +96,7 @@ aside label select{min-width:0;flex:0 1 auto}
 #loginForm[hidden],#who[hidden],#loginOpen[hidden]{display:none}#cloudMsg{color:var(--mute);margin-top:4px}
 /* students: no engine, no editing tools */
 body.student #whyBox,body.student #meter,body.student #scale,body.student #pasteBtn,body.student #gamesBox details,
-body.student #saveGame,body.student #dropLine,body.student #lastMove,body.student #settings .row,
+body.student #saveGame,body.student #dropLine,body.student #settings .row,
 body.student aside section:not(#gamesBox):not(#settings):not(#chatBox),
 body.student aside label:has(#mode),body.student aside label:has(#level),body.student aside label:has(#help),
 body.student aside label:has(#touch),body.student aside label:has(#diag){display:none}
@@ -207,7 +207,7 @@ body.lesson #nav,body.lesson #period,body.lesson #gamesBox:has(#comment:placehol
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 66</footer>
+<footer>Version 67</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -1435,12 +1435,8 @@ function reviewMove(m) {
 }
 function stepBack() { if (review.node.parent) goNode(review.node.parent); }
 function stepOn() { if (review.node.children[0]) goNode(review.node.children[0]); }
-/* a student sees only as far as he has stepped; the rest of the game appears move by move */
-const seen = new WeakSet();
 /* the move list of a saved game: one row per move pair, variations on their own lines underneath */
 function showTree(box) {
-  for (let n = review.node; n; n = n.parent) seen.add(n);
-  const hidden = n => isStudent() && !seen.has(n);
   const g = games[review.index], offset = g.start[1] === 1 ? 0 : 1;
   const span = (into, t, cls) => { const s = document.createElement('span'); s.textContent = t; if (cls) s.className = cls; into.appendChild(s); return s; };
   const numberOf = n => Math.floor((n.depth - 1 + offset) / 2) + 1;
@@ -1474,11 +1470,6 @@ function showTree(box) {
   };
   for (let node = g.root; node.children.length; node = node.children[0]) {
     const [main, ...others] = node.children;
-    if (hidden(main)) {                     /* not reached yet: show only what he has tried himself */
-      const tried = others.filter(n => seen.has(n));
-      if (tried.length && open) span(box, '');
-      tried.forEach(bracket); break;
-    }
     if (main.depth > g.mainLength) {        /* moves added after the game ended */
       if (open) span(box, '');
       node.children.forEach(bracket); break;
@@ -1949,27 +1940,32 @@ function connect(name) {
   };
 }
 
-/* what the student is shown: the moves up to the position on the teacher's board, and nothing else */
+/* what the student is shown: the whole game, and the position the teacher is on */
 function snapshot() {
   if (edit || animating) return null;
-  const game = review && games[review.index], path = [];
-  if (review) for (let n = review.node; n.parent; n = n.parent) path.unshift(n.move);
-  else path.push(...G.log.map(l => l.move));
-  const start = game ? game.start : [G.startBoard, G.startSide];
-  let header = game ? game.header : '[GameType "20"]';
-  if (!game && posKey(...start) !== posKey(startBoard(), 1)) header += '\n[SetUp "1"]\n[FEN "' + fenOf(...start) + '"]';
-  const root = newNode(start[0], start[1], null, null, '');
-  let node = root;
-  for (const m of path) node = childFor(node, m);
-  node.arrows = arrows.slice();
-  if (review && $('showText').checked) node.comment = review.node.comment;
-  return {pdn: writeGame({header, tags: {}, start, root, mainLength: path.length}), move: $('mayMove').checked};
+  const path = [];
+  let pdn;
+  if (review) {
+    for (let n = review.node; n.parent; n = n.parent) path.unshift(n.move);
+    pdn = writeGame(games[review.index]);
+  } else {                      // a game on the live board: the moves played so far
+    const root = newNode(G.startBoard, G.startSide, null, null, '');
+    let node = root;
+    for (const l of G.log) { node = childFor(node, l.move); path.push(l.move); }
+    node.arrows = arrows.slice();
+    let header = '[GameType "20"]';
+    if (posKey(G.startBoard, G.startSide) !== posKey(startBoard(), 1)) header += '\n[SetUp "1"]\n[FEN "' + fenOf(G.startBoard, G.startSide) + '"]';
+    pdn = writeGame({header, tags: {}, start: [G.startBoard, G.startSide], root, mainLength: path.length});
+  }
+  /* without "Show him my text" only the arrows are left of the notes */
+  if (!$('showText').checked) pdn = pdn.replace(/\{[^}]*\}\s*/g, c => { const cal = c.match(/\[%cal[^\]]*\]/); return cal ? '{' + cal[0] + '} ' : ''; });
+  return {pdn, path: path.map(m => ({from: m.from, to: m.to, caps: m.caps})), move: $('mayMove').checked};
 }
 setInterval(() => {
   if (!isTeacher() || !lesson || !link.joined) return;
   const s = snapshot();
   if (!s) return;
-  const text = JSON.stringify([s.pdn, s.move]);
+  const text = JSON.stringify([s.pdn, s.path, s.move]);
   if (text !== lesson.sent) { lesson.sent = text; say('state', s); }
 }, 300);
 
@@ -1983,7 +1979,7 @@ function hear(event, data) {
     if (!lesson) return;
     if (event === 'hello') { lesson.sent = ''; lessonNote(lesson.student.email + ' is here.'); }
     if (event === 'bye') lessonNote(lesson.student.email + ' has left.');
-    if (event === 'move' && $('mayMove').checked && !edit && !animating) {
+    if (event === 'move' && $('mayMove').checked && !edit && !animating && data.at === posKey(G.board, G.side)) {
       const m = legalMoves(G.board, G.side).find(x => sameMove(x, data));
       if (m) { if (review) reviewMove(m); else play(m, false); }
     }
@@ -2003,7 +1999,7 @@ function showLessonPosition(s) {
   games = [g];
   ownOpen(0);
   let node = g.root;
-  while (node.children[0]) node = node.children[0];
+  for (const m of s.path) node = node.children.find(c => sameMove(c.move, m)) || node;
   goNode(node);
   $('ply').textContent = '';
   cloudMsg(s.move ? 'Live lesson: your teacher lets you move.' : 'Live lesson: watch the board.');
@@ -2017,7 +2013,7 @@ function leaveLesson() {
 const ownReviewMove = reviewMove;
 reviewMove = m => {
   if (!isStudent() || !lesson) return ownReviewMove(m);
-  if (lesson.move) say('move', {from: m.from, to: m.to, caps: m.caps});
+  if (lesson.move) say('move', {from: m.from, to: m.to, caps: m.caps, at: posKey(G.board, G.side)});
   goNode(review.node);          // the board changes when the teacher's page answers
 };
 
