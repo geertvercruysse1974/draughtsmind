@@ -107,7 +107,7 @@ body.student #comment:placeholder-shown{display:none}
 #chatLog{height:180px;overflow:auto;margin:8px 0;font-size:14px;overflow-wrap:anywhere}#chatLog p{margin:0 0 4px}
 #chatForm{display:flex;gap:6px}#chatText{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--bg);border:1px solid #777;border-radius:8px;padding:6px 8px}
 #lessonWith{width:100%;margin:4px 0}#account #lessonBox label{display:block;margin-top:4px}
-body.lesson #nav,body.lesson #period,body.lesson #gamesBox:has(#comment:placeholder-shown){display:none}
+body.lesson #nav,body.lesson #period{display:none}
 </style>
 </head>
 <body>
@@ -210,7 +210,7 @@ body.lesson #nav,body.lesson #period,body.lesson #gamesBox:has(#comment:placehol
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 68</footer>
+<footer>Version 69</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -2007,6 +2007,7 @@ function hear(event, data) {
   if (isTeacher()) {
     if (!lesson) return;
     if (event === 'hello') { lesson.sent = ''; lessonNote(lesson.student.email + ' is here.'); }
+    if (event === 'note') takeNote(data);
     if (event === 'bye') lessonNote(lesson.student.email + ' has left.');
     if (event === 'move' && $('mayMove').checked && !edit && !animating && data.at === posKey(G.board, G.side)) {
       const m = legalMoves(G.board, G.side).find(x => sameMove(x, data));
@@ -2150,18 +2151,48 @@ async function sendAnswers() {
   }
 }
 const signed = n => isStudent() ? myName() + ': ' + n.answer : n.answer;
+function pathTo(node) {
+  const path = [];
+  for (; node.parent; node = node.parent) path.unshift(slim(node.move));
+  return path;
+}
+let noteTimer = null;
 function showAnswerBox(node) {
-  const box = $('answer'), on = isStudent() && !lesson;
+  const box = $('answer'), on = isStudent();
   box.hidden = !on;
   if (!on) return;
-  box.value = node.answer || '';
+  const text = (lesson ? lesson.notes?.[JSON.stringify(pathTo(node))] : node.answer) || '';
+  if (box.value !== text) box.value = text;
   box.placeholder = node.parent ? 'Your answer for move ' + node.text : 'Your question about this game';
 }
 $('answer').oninput = () => {
+  if (lesson) {                       // during a lesson the text goes straight into the teacher's game
+    const path = pathTo(review.node), text = $('answer').value;
+    (lesson.notes = lesson.notes || {})[JSON.stringify(path)] = text;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => say('note', {from: myName(), path, text}), 700);
+    return;
+  }
   review.node.answer = $('answer').value;
   saveAnswerSoon();
   $('moves').innerHTML = ''; showTree($('moves'));
 };
+
+/* teacher: text typed by the student during a lesson becomes "name: text" on that move */
+function takeNote({from, path, text}) {
+  const who = String(from).slice(0, 40), words = String(text).replace(/[{}\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
+  let node = review && games[review.index].root;
+  for (const m of path) node = node && node.children.find(c => sameMove(c.move, m));
+  if (!node) { if (words) addChat(who + ' (note)', words); return; }   // no saved game open: show it in the chat
+  const line = words ? who + ': ' + words : '';
+  node.said = node.said || {};
+  const before = node.said[who];
+  node.comment = (before && node.comment.includes(before) ? node.comment.replace(before, line) : [node.comment, line].filter(Boolean).join(' ')).trim();
+  node.said[who] = line;
+  adopt(node); storeGames();
+  if (node === review.node) $('comment').value = node.comment;
+  $('moves').innerHTML = ''; showTree($('moves'));
+}
 
 /* teacher: fetch and lay the answers over the open game */
 async function loadAnswers(game) {
