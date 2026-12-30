@@ -74,6 +74,7 @@ main{padding:8px 3px}#left{width:100%}#boardWrap{gap:2px}#scale{width:28px;font-
 header{display:flex;align-items:center;gap:10px}header svg{width:40px;height:40px}header h1{margin:0;font-size:22px;line-height:1.1;color:var(--accent)}header span{font-size:12px;color:var(--mute)}
 #turn{margin-left:auto;text-align:right;min-width:0;line-height:1.3}#turn span{font-size:13px;color:var(--ink)}#turn .row{justify-content:flex-end}
 header{min-height:52px}
+#news button{display:block;margin:4px 0 0 auto;border:2px solid #5b9bd5;font-size:13px;padding:3px 8px;text-align:right}
 footer{text-align:center;font-size:12px;color:var(--mute);padding:0 0 10px}
 main{justify-content:flex-start}
 aside{width:min(96vw,310px)}
@@ -114,7 +115,7 @@ body.lesson #nav,body.lesson #period{display:none}
 <main>
 <div id="left">
 <header><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#3d2716"/><rect x="4" y="4" width="14" height="14" fill="#ead9b5"/><rect x="18" y="4" width="14" height="14" fill="#7a4f30"/><rect x="32" y="4" width="14" height="14" fill="#ead9b5"/><rect x="46" y="4" width="14" height="14" fill="#7a4f30"/><rect x="4" y="18" width="14" height="14" fill="#7a4f30"/><rect x="18" y="18" width="14" height="14" fill="#ead9b5"/><rect x="32" y="18" width="14" height="14" fill="#7a4f30"/><rect x="46" y="18" width="14" height="14" fill="#ead9b5"/><rect x="4" y="32" width="14" height="14" fill="#ead9b5"/><rect x="18" y="32" width="14" height="14" fill="#7a4f30"/><rect x="32" y="32" width="14" height="14" fill="#ead9b5"/><rect x="46" y="32" width="14" height="14" fill="#7a4f30"/><rect x="4" y="46" width="14" height="14" fill="#7a4f30"/><rect x="18" y="46" width="14" height="14" fill="#ead9b5"/><rect x="32" y="46" width="14" height="14" fill="#7a4f30"/><rect x="46" y="46" width="14" height="14" fill="#ead9b5"/></svg><div><h1>DraughtsMind</h1><span>International draughts 10×10</span></div>
-<div id="turn"><div id="status" aria-live="polite"></div><div id="info"></div>
+<div id="turn"><div id="status" aria-live="polite"></div><div id="info"></div><div id="news" aria-live="polite"></div>
   <div id="offer" class="row"><span id="offerText"></span><button id="offerYes">Accept draw</button><button id="offerNo">Decline</button></div></div></header>
 <div class="plate" id="plateTop"><i></i><span class="who"></span><span class="elo"></span><b class="score"></b></div>
 <div id="boardWrap">
@@ -210,7 +211,7 @@ body.lesson #nav,body.lesson #period{display:none}
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 70</footer>
+<footer>Version 71</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -1765,7 +1766,8 @@ openGame = index => {
     applyNotes(games[index].root, old.notes, myName());
   }
   ownOpen(index); showShare();
-  if (isTeacher()) loadAnswers(games[index]);
+  if (isTeacher()) loadAnswers(games[index]).then(() => { if (games[index]) seeGame(games[index]); });
+  else seeGame(games[index]);
 };
 listGames = () => {
   ownList();
@@ -1793,7 +1795,7 @@ function saveNow() {
       const link = links[identity(g)], pdn = fileText(g);
       if (!link || link.pdn === pdn) continue;
       await api('games?id=eq.' + link.id, 'PATCH', {pdn, updated_at: new Date().toISOString()});
-      link.pdn = pdn; writeStore('draughts-cloud', links); cloudMsg('Shared game updated.');
+      link.pdn = pdn; writeStore('draughts-cloud', links); cloudMsg('Shared game updated.'); tellStudents(link.id);
     }
   }).catch(e => cloudMsg('Not saved online: ' + e.message));
   return saving;
@@ -1828,10 +1830,12 @@ async function setShare(game, student, on) {
     }
     await api('shares', 'POST', {game_id: links[key].id, student_id: student});
     shares.push({game_id: links[key].id, student_id: student});
+    tellStudents(links[key].id);
   } else if (links[key]) {
     const id = links[key].id;
     await api('shares?game_id=eq.' + id + '&student_id=eq.' + student, 'DELETE');
     shares = shares.filter(s => !(s.game_id === id && s.student_id === student));
+    channels.get(student)?.send('news', {});
     if (!shares.some(s => s.game_id === id)) { await api('games?id=eq.' + id, 'DELETE'); delete links[key]; }   // only shared games stay online
   }
   writeStore('draughts-cloud', links);
@@ -1888,6 +1892,8 @@ async function loadCloud() {
       listGames(); newGame();
     }
     cloudMsg('');
+    if (isTeacher()) listenToStudents();
+    showNews();
   } catch (e) { cloudMsg('Could not reach your games: ' + e.message); }
 }
 $('loginOpen').onclick = () => { $('loginForm').hidden = false; $('loginOpen').hidden = true; $('email').focus(); };
@@ -1951,7 +1957,7 @@ function connect(name) {
     const d = JSON.parse(e.data);
     if (link.ws !== ws || d.topic !== topic) return;
     if (d.event === 'phx_reply' && d.ref === link.join) {
-      if (d.payload.status === 'ok') { link.joined = true; if (link.failed) cloudMsg(''); link.failed = 0; joinedLesson(); }
+      if (d.payload.status === 'ok') { link.joined = true; if (link.failed) cloudMsg(''); link.failed = 0; joinedLesson(); checkForNews(); }
       else {
         /* a new project answers MissingPartition until Supabase has prepared its message table: try again */
         const reason = d.payload.response?.reason || 'refused';
@@ -2015,6 +2021,7 @@ function hear(event, data) {
     }
   } else {
     if (event === 'ask') say('hello');
+    if (event === 'news') checkForNews();
     if (event === 'state') showLessonPosition(data);
     if (event === 'end') leaveLesson();
   }
@@ -2039,6 +2046,7 @@ function leaveLesson() {
   closeReview(); games = lesson.own; lesson = null;
   $('chatBox').hidden = true; document.body.classList.remove('lesson');
   listGames(); newGame(); cloudMsg('The lesson has ended.');
+  checkForNews();
 }
 reviewMove = m => {
   if (!lesson || !isStudent()) {
@@ -2065,6 +2073,7 @@ function stopLesson() {
   if (!lesson) return;
   say('end'); hangUp(); lesson = null;
   $('chatBox').hidden = true; $('lessonStart').textContent = 'Start lesson'; $('lessonWith').disabled = false; lessonNote('');
+  checkForNews();
 }
 $('lessonStart').onclick = () => {
   if (lesson) return stopLesson();
@@ -2072,6 +2081,7 @@ $('lessonStart').onclick = () => {
   $('chatLog').innerHTML = ''; $('chatBox').hidden = false;
   $('lessonStart').textContent = 'Stop lesson'; $('lessonWith').disabled = true; lessonNote('Connecting…');
   connect('lesson:' + lesson.student.id);
+  showNews();
 };
 
 /* ----- chat ----- */
@@ -2146,7 +2156,7 @@ async function sendAnswers() {
       await api('answers?on_conflict=game_id,student_id', 'POST', {game_id: id, student_id: session.id, notes, updated_at: new Date().toISOString()},
                 'resolution=merge-duplicates,return=minimal');
       if (dirty.get(id) === notes) dirty.delete(id);
-      cloudMsg('Saved for your teacher.');
+      cloudMsg('Saved for your teacher.'); say('news');
     } catch (e) { cloudMsg('Your answer is not saved yet: ' + e.message); answerTimer = setTimeout(sendAnswers, 8000); }
   }
 }
@@ -2234,47 +2244,147 @@ function showAnswerNote(box) {
     p.appendChild(drop); box.appendChild(p);
   }
 }
-/* ----- look for news every 10 seconds, and when you come back to the page ----- */
-let checking = false;
-const stamp = list => JSON.stringify(list.map(x => [x.game_id || x.id, x.student_id || '', x.updated || x.updated_at]).sort());
+/* ----- news: the other side sends a short signal, you get a notice, and nothing changes until you click it -----
+   What you have already seen is remembered in this browser, so news from while you were away shows up too. */
+const channels = new Map();                 // teacher: one listening channel per student
+function openChannel(name, onEvent) {
+  const topic = 'realtime:' + name;
+  let ws, ref = 0, join = '', beat, joined = false, closed = false;
+  const push = (t, event, payload) => {
+    if (ws?.readyState === 1) ws.send(JSON.stringify({topic: t, event, payload, ref: String(++ref), join_ref: event === 'phx_join' ? String(ref) : join}));
+  };
+  const start = () => {
+    ws = new WebSocket(SB.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + SB_KEY + '&vsn=1.0.0');
+    ws.onopen = () => {
+      if (!session) return;
+      join = String(ref + 1);
+      let token = session.access;
+      push(topic, 'phx_join', {config: {broadcast: {self: false, ack: false}, presence: {key: ''}, private: true}, access_token: token});
+      beat = setInterval(async () => {
+        push('phoenix', 'heartbeat', {});
+        if (session && Date.now() > session.until - 120000) try { session.until = 0; await api('profiles?select=id&limit=1'); } catch (e) {}
+        if (session && session.access !== token) { token = session.access; push(topic, 'access_token', {access_token: token}); }
+      }, 25000);
+    };
+    ws.onmessage = e => {
+      const d = JSON.parse(e.data);
+      if (d.topic !== topic) return;
+      if (d.event === 'phx_reply' && d.ref === join) { if (d.payload.status === 'ok') { joined = true; checkForNews(); } else ws.close(); }
+      else if (d.event === 'broadcast') onEvent(d.payload.event, d.payload.payload || {});
+      else if (d.event === 'phx_error' || d.event === 'phx_close') ws.close();
+    };
+    ws.onclose = () => { clearInterval(beat); joined = false; if (!closed) setTimeout(start, 4000); };
+  };
+  start();
+  return {send: (event, payload) => { if (joined) push(topic, 'broadcast', {type: 'broadcast', event, payload}); },
+          close: () => { closed = true; ws?.close(); }};
+}
+function listenToStudents() {
+  for (const s of students)
+    if (!channels.has(s.id)) channels.set(s.id, openChannel('lesson:' + s.id, event => { if (event === 'news') checkForNews(); }));
+}
+/* teacher: tell the students a shared game changed, a few seconds after the last change */
+const toTell = new Set();
+let tellTimer = null;
+function tellStudents(gameId) {
+  shares.filter(s => s.game_id === gameId).forEach(s => toTell.add(s.student_id));
+  clearTimeout(tellTimer);
+  tellTimer = setTimeout(() => { toTell.forEach(id => channels.get(id)?.send('news', {})); toTell.clear(); }, 3000);
+}
+
+const seenKey = () => 'draughts-seen-' + session.id;
+const markSeen = (key, entries) => { const seen = readStore(seenKey(), {}); seen[key] = entries; writeStore(seenKey(), seen); };
+const answerEntries = a => Object.fromEntries(a.notes.map(n => [JSON.stringify(n.path), n.text]));
+/* what a student can notice in a game: comments and variations */
+function gameEntries(source) {
+  const out = {};
+  const walk = (node, path, main) => {
+    if (node.comment || !main) out[JSON.stringify(path)] = node.comment;
+    node.children.forEach((c, i) => walk(c, [...path, slim(c.move)], main && i === 0));
+  };
+  walk(parseGame(source).root, [], true);
+  return out;
+}
+function describe(game, entries, before) {
+  const changed = Object.keys(entries).filter(k => before[k] !== entries[k]);
+  if (!changed.length) return null;
+  const k = changed.find(x => entries[x]) || changed[0], path = JSON.parse(k), offset = game.start[1] === 1 ? 0 : 1;
+  const where = path.length ? 'move ' + (Math.floor((path.length - 1 + offset) / 2) + 1) : 'the start';
+  return {path, text: where + ': new ' + (entries[k] ? 'text' : 'moves') + (changed.length > 1 ? ' (+' + (changed.length - 1) + ')' : '')};
+}
+const pairing = g => (g.tags.White || 'White') + ' – ' + (g.tags.Black || 'Black');
+function showNews() {
+  const box = $('news'); box.innerHTML = '';
+  if (!session || lesson) return;
+  const seen = readStore(seenKey(), {});
+  const add = (label, open) => {
+    const b = document.createElement('button');
+    b.textContent = label; b.onclick = open; box.appendChild(b);
+  };
+  if (isTeacher()) {
+    for (const a of answers) {
+      const game = games.find(g => links[identity(g)]?.id === a.game_id);
+      if (!game) continue;
+      const item = describe(game, answerEntries(a), seen['a:' + a.game_id + ':' + a.student_id] || {});
+      const who = (students.find(s => s.id === a.student_id)?.email || 'student').split('@')[0];
+      if (item) add(who + ' · ' + item.text + ' · ' + pairing(game), () => openNews(game, item.path));
+    }
+  } else {
+    for (const game of games) {
+      if (!game.id) continue;
+      const before = seen['g:' + game.id];
+      const item = before ? describe(game, gameEntries(game.source), before) : {path: [], text: 'New game'};
+      if (item) add(item.text + ' · ' + pairing(game), () => openNews(game, item.path));
+    }
+  }
+}
+function openNews(game, path) {
+  const i = games.indexOf(game);
+  if (i < 0) return showNews();
+  if ($('period').value === 'day') $('period').value = 'all';
+  openGame(i);
+  if (isTeacher()) layAnswers(games[i]);
+  let node = games[review.index].root;
+  for (const m of path) node = node.children.find(c => sameMove(c.move, m)) || node;
+  goNode(node);
+}
+/* opening a game counts as having seen its news */
+function seeGame(game) {
+  if (!session) return;
+  if (isStudent()) { if (game.id) markSeen('g:' + game.id, gameEntries(game.source)); }
+  else for (const a of answers) if (a.game_id === links[identity(game)]?.id) markSeen('a:' + a.game_id + ':' + a.student_id, answerEntries(a));
+  showNews();
+}
+
+/* fetch quietly; the open game is left as it is */
+let checking = false, again = false;
 async function checkForNews() {
-  if (!session || checking || document.hidden || lesson?.on) return;
+  if (!session || document.hidden || (lesson && isStudent())) return;
+  if (checking) { again = true; return; }
   checking = true;
   try {
     if (isTeacher()) {
-      const rows = await api('answers?select=game_id,student_id,notes,updated_at');
-      if (stamp(rows) !== stamp(answers) && !dirtyTeacher()) {
-        answers = rows;
-        if (review) layAnswers(games[review.index]);
-        listGames();
-      }
-    } else if (stamp(await api('games?select=id,updated_at')) !== stamp(games)) {
+      answers = await api('answers?select=game_id,student_id,notes,updated_at');
+      listGames();
+    } else {
       const rows = await api('games?select=id,pdn,updated_at');
       if (lesson || !isStudent()) return;
-      const open = review && games[review.index], path = review ? pathTo(review.node) : [];
+      const open = review && games[review.index];
       games = rows.map(r => {
-        const g = {...parseGame(r.pdn), source: r.pdn, id: r.id, updated: r.updated_at, notes: games.find(x => x.id === r.id)?.notes || []};
-        if (open?.id === r.id) applyNotes(g.root, g.notes, myName());
-        return g;
+        const old = games.find(x => x.id === r.id);
+        if (old && old === open) return Object.assign(old, {source: r.pdn, updated: r.updated_at});
+        return {...parseGame(r.pdn), source: r.pdn, id: r.id, updated: r.updated_at, notes: old?.notes || []};
       }).sort((a, c) => when(c).localeCompare(when(a)));
       if (open) {
-        const i = games.findIndex(g => g.id === open.id);
-        if (i < 0) { closeReview(); newGame(); }
-        else {
-          review.index = i;
-          let node = games[i].root;
-          for (const m of path) node = node.children.find(c => sameMove(c.move, m)) || node;
-          goNode(node);
-        }
+        const i = games.indexOf(open);
+        if (i < 0) { closeReview(); newGame(); } else review.index = i;
       }
-      listGames(); cloudMsg('Updated by your teacher.');
+      listGames();
     }
-  } catch (e) { /* no connection just now: try again next time */ }
-  finally { checking = false; }
+    showNews();
+  } catch (e) { /* no connection just now: the next signal or return to the page tries again */ }
+  finally { checking = false; if (again) { again = false; checkForNews(); } }
 }
-/* do not redraw under the teacher's hands while he is typing */
-const dirtyTeacher = () => document.activeElement === $('comment');
-setInterval(checkForNews, 10000);
 document.addEventListener('visibilitychange', checkForNews);
 addEventListener('focus', checkForNews);
 listGames();
