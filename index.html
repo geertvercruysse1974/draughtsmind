@@ -96,7 +96,7 @@ aside label select{min-width:0;flex:0 1 auto}
 #loginForm[hidden],#who[hidden],#loginOpen[hidden]{display:none}#cloudMsg{color:var(--mute);margin-top:4px}
 /* students: no engine, no editing tools */
 body.student #whyBox,body.student #meter,body.student #scale,body.student #pasteBtn,body.student #gamesBox details,
-body.student #saveGame,body.student #dropLine,body.student #settings .row,
+body.student #saveGame,body.student #dropLine,body.student #lastMove,body.student #settings .row,
 body.student aside section:not(#gamesBox):not(#settings):not(#chatBox),
 body.student aside label:has(#mode),body.student aside label:has(#level),body.student aside label:has(#help),
 body.student aside label:has(#touch),body.student aside label:has(#diag){display:none}
@@ -207,7 +207,7 @@ body.lesson #nav,body.lesson #period,body.lesson #gamesBox:has(#comment:placehol
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 65</footer>
+<footer>Version 66</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -1435,8 +1435,12 @@ function reviewMove(m) {
 }
 function stepBack() { if (review.node.parent) goNode(review.node.parent); }
 function stepOn() { if (review.node.children[0]) goNode(review.node.children[0]); }
+/* a student sees only as far as he has stepped; the rest of the game appears move by move */
+const seen = new WeakSet();
 /* the move list of a saved game: one row per move pair, variations on their own lines underneath */
 function showTree(box) {
+  for (let n = review.node; n; n = n.parent) seen.add(n);
+  const hidden = n => isStudent() && !seen.has(n);
   const g = games[review.index], offset = g.start[1] === 1 ? 0 : 1;
   const span = (into, t, cls) => { const s = document.createElement('span'); s.textContent = t; if (cls) s.className = cls; into.appendChild(s); return s; };
   const numberOf = n => Math.floor((n.depth - 1 + offset) / 2) + 1;
@@ -1470,6 +1474,11 @@ function showTree(box) {
   };
   for (let node = g.root; node.children.length; node = node.children[0]) {
     const [main, ...others] = node.children;
+    if (hidden(main)) {                     /* not reached yet: show only what he has tried himself */
+      const tried = others.filter(n => seen.has(n));
+      if (tried.length && open) span(box, '');
+      tried.forEach(bracket); break;
+    }
     if (main.depth > g.mainLength) {        /* moves added after the game ended */
       if (open) span(box, '');
       node.children.forEach(bracket); break;
