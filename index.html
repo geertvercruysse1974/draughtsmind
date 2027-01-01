@@ -144,6 +144,7 @@ body.lesson #nav,body.lesson #period{display:none}
     </div>
     <textarea id="comment" rows="4" hidden aria-label="Your comment on this move"></textarea>
     <textarea id="answer" rows="3" hidden aria-label="Your answer"></textarea>
+    <button id="clearNotes" hidden>Clear all my text</button>
     <details><summary>Add games</summary>
       <p class="help">Save your games from <a href="https://www.playok.com/en/stat.phtml?u=oceane1950&amp;g=cp&amp;sk=2" target="_blank" rel="noopener">PlayOK</a>, then drag the files onto this page, choose them here or paste the text.</p>
       <input type="file" id="gameFiles" accept=".pdn,.txt" multiple aria-label="Game files">
@@ -211,7 +212,7 @@ body.lesson #nav,body.lesson #period{display:none}
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 72</footer>
+<footer>Version 73</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -1435,6 +1436,7 @@ function goNode(node) {
   checkEnd(); render();
   if (isStudent()) $('dropLine').disabled = !node.mine;
   showAnswerBox(node);
+  showClear();
   $('ply').textContent = plyLabel(g, node);
   $('dropLine').disabled = !node.parent || (onMainLine(node) && node.depth <= g.mainLength);
 }
@@ -1500,7 +1502,7 @@ function showTree(box) {
 function closeReview() {
   if (!review) return;
   $('mode').value = review.mode; review = null;
-  $('nav').hidden = true; $('comment').hidden = true; $('answer').hidden = true; listGames();
+  $('nav').hidden = true; $('clearNotes').hidden = true; $('comment').hidden = true; $('answer').hidden = true; listGames();
 }
 /* The explanation box for a saved game holds lines only: moves that beat the one just played by 0.2
    or more, then the line the engine expects from here. No sentences. */
@@ -1608,8 +1610,35 @@ $('comment').oninput = () => {
   /* braces would end the comment early in the file */
   adopt(review.node);
   review.node.comment = $('comment').value.replace(/\{/g, '(').replace(/\}/g, ')');
-  storeGames();
+  storeGames(); showClear();
   $('moves').innerHTML = ''; showTree($('moves'));
+};
+/* clear all text of the open game in one go: click twice, and it can be undone until another game is opened */
+let cleared = null, clearAsked = null;
+const allNodes = n => [n, ...n.children.flatMap(allNodes)];
+function showClear() {
+  const b = $('clearNotes'), root = games[review.index].root;
+  if (cleared && cleared.root !== root) cleared = null;
+  b.hidden = isStudent() || !(cleared || allNodes(root).some(n => n.comment));
+  b.textContent = cleared ? 'Undo clear' : clearAsked === root ? 'Click again to clear all text' : 'Clear all my text';
+}
+function afterClear() {
+  storeGames(); $('comment').value = review.node.comment; $('moves').innerHTML = ''; showTree($('moves')); showClear();
+}
+$('clearNotes').onclick = () => {
+  const root = games[review.index].root;
+  if (cleared) {
+    for (const [n, text] of cleared.list) n.comment = n.comment || text;
+    cleared = null;
+  } else if (clearAsked !== root) {
+    clearAsked = root; showClear();
+    return setTimeout(() => { clearAsked = null; if (review) showClear(); }, 4000);
+  } else {
+    clearAsked = null;
+    cleared = {root, list: allNodes(root).filter(n => n.comment).map(n => [n, n.comment])};
+    for (const [n] of cleared.list) { n.comment = ''; delete n.said; }
+  }
+  afterClear();
 };
 $('dropLine').onclick = () => {
   const n = review.node, parent = n.parent;
