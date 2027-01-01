@@ -213,7 +213,7 @@ body.lesson #nav,body.lesson #period{display:none}
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 85</footer>
+<footer>Version 86</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -1776,7 +1776,10 @@ function drawArrows() {
   }
   const flip = $('flip').checked;
   const centre = ([r, c]) => [(flip ? 9 - c : c) + .5, (flip ? 9 - r : r) + .5];
-  const proposal = isStudent() || edit ? null : review ? (engineArrow?.spot === key ? engineArrow.move : null) : hint;
+  /* none where there is nothing to choose, nor on the first move of White and of Black */
+  const plain = (review ? review.node.depth : G.log.length) < 2 && posKey(G.startBoard, G.startSide) === posKey(startBoard(), 1);
+  const proposal = isStudent() || edit || plain || uniqueMoves(legalMoves(G.board, G.side)).length < 2 ? null
+    : review ? (engineArrow?.spot === key ? engineArrow.move : null) : hint;
   arrowLayer.innerHTML = (proposal ? hollowArrow(centre(RC[proposal.from]), centre(RC[proposal.to])) : '') + arrows.concat(drawing ? [drawing] : []).map(a => {
     const [x1, y1] = centre(a.from), [x2, y2] = centre(a.to), len = Math.hypot(x2 - x1, y2 - y1);
     if (!len) return '<circle cx="' + x1 + '" cy="' + y1 + '" r=".43" fill="none" opacity=".9" stroke="' + ARROW_COLOURS[a.colour] + '" stroke-width=".09"/>';
