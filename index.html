@@ -102,8 +102,8 @@ aside label select{min-width:0;flex:0 1 auto}
 body.student #whyBox,body.student #meter,body.student #scale,body.student #pasteBtn,body.student #gamesBox details,
 body.student #saveGame,body.student #settings .row,
 body.student aside section:not(#gamesBox):not(#settings):not(#chatBox),
-body.student aside label:has(#mode),body.student aside label:has(#level),body.student aside label:has(#help),
-body.student aside label:has(#touch),body.student aside label:has(#diag){display:none}
+body.student aside label:has(#mode),body.student aside label:has(#level),
+body.student aside label:has(#diag){display:none}
 body.student #comment:placeholder-shown{display:none}
 body.student #deleteGame{display:none}
 #chatBox[hidden],#lessonBox[hidden]{display:none}
@@ -159,9 +159,8 @@ body.lesson #nav,body.lesson #period{display:none}
     <label>Opponent <select id="mode"><option value="1">Computer (you play White)</option><option value="-1">Computer (you play Black)</option><option value="0">Two players</option></select></label>
     <label>Level <select id="level"></select></label>
     <label>Square numbers 1–50 <input type="checkbox" id="numbers"></label>
-    <label>Show movable pieces and targets <input type="checkbox" id="help"></label>
     <label>Flip board <input type="checkbox" id="flip"></label>
-    <label>Tournament touch-move <input type="checkbox" id="touch"></label>
+    <label>Move sound <input type="checkbox" id="sound"></label>
     <label>Long-diagonal limit (art. 6.3) <input type="checkbox" id="diag" checked></label>
     <div class="row">
       <button id="new">New game</button><button id="undo">Undo</button><button id="hintBtn">Hint</button>
@@ -214,7 +213,7 @@ body.lesson #nav,body.lesson #period{display:none}
   <div id="gameList"></div>
 </section>
 </main>
-<footer><label><input type="checkbox" id="sound"> Move sound</label> · Version 79</footer>
+<footer>Version 84</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -836,7 +835,7 @@ function render() {
   el.classList.toggle('no-numbers', !$('numbers').checked);
   $('meter').classList.toggle('flip', $('flip').checked);
   setMeter(meter.share, meter.text);
-  const flip = $('flip').checked, help = $('help').checked;
+  const flip = $('flip').checked;
   const moves = G.result || edit ? [] : legalMoves(G.board, G.side);
   const canAct = !edit && !G.result && !aiToMove() && !animating;
   const cands = moves.filter(m => m.from === sel && steps.every((s,i) => m.path[i] === s));
@@ -863,10 +862,7 @@ function render() {
       d.innerHTML = '<span class="num">' + (s+1) + '</span>';
       if (p) d.innerHTML += '<span class="pc ' + (p > 0 ? 'w' : 'b') + (ghosts.includes(s) ? ' ghost' : '') + '">' + (Math.abs(p) === 2 ? CROWN : '') + '</span>';
       if (last && (s === last.from || s === last.to)) d.classList.add('last');
-      if (canAct && help && sel === null && moves.some(m => m.from === s)) d.classList.add('movable');
       if (s === (steps.length ? steps[steps.length-1] : sel)) d.classList.add('sel');
-      if (canAct && help && sel !== null && next.has(s)) d.classList.add('target');
-      else if (canAct && help && sel !== null && finals.has(s)) d.classList.add('final');
       if (hint && (s === hint.from || s === hint.to)) d.classList.add('hint');
       d.onclick = () => edit ? place(s) : click(s);
     }
@@ -885,8 +881,8 @@ function status(moves) {
   if (!r && G.counters.kingPlies >= 10) info.push('25-move rule: ' + Math.floor(G.counters.kingPlies/2) + '/25.');
   if (!r && G.counters.end) info.push('Endgame limit: ' + Math.ceil(G.counters.end.left/2) + ' move(s) each left.');
   $('info').textContent = info.join(' ');
-  $('undo').disabled = !G.stack.length || $('touch').checked || animating;
-  $('hintBtn').disabled = !!r || aiToMove() || animating || $('touch').checked;
+  $('undo').disabled = !G.stack.length || animating;
+  $('hintBtn').disabled = !!r || aiToMove() || animating;
   $('resign').disabled = $('drawBtn').disabled = !!r;
   const ml = $('moves'); ml.innerHTML = '';
   let n = 1, open = false, ply = 0;
@@ -952,7 +948,7 @@ function click(s) {
   if (G.result || aiToMove() || animating) return;
   hint = null;
   const moves = legalMoves(G.board, G.side);
-  const locked = sel !== null && ($('touch').checked || steps.length > 0);
+  const locked = sel !== null && steps.length > 0;
   if (sel !== null) {
     const cands = moves.filter(m => m.from === sel && steps.every((x,i) => m.path[i] === x));
     const stepping = cands.filter(m => m.path[steps.length] === s);
@@ -967,14 +963,13 @@ function click(s) {
     if (direct.length && uniqueMoves(direct).length === 1) return play(direct[0], true, steps.length);
   }
   if (locked) {
-    if ($('touch').checked) { flash('Touch-move: you must play the piece you touched.'); return; }
     if (s === sel || s === steps[steps.length-1]) { sel = null; steps = []; render(); return; }
-    flash('Continue the capture on a marked square (tap the piece to start over).'); return;
+    flash('Continue the capture (tap the piece to start over).'); return;
   }
   if (G.board[s] * G.side > 0) {
     const own = moves.filter(m => m.from === s);
     if (own.length && uniqueMoves(own).length === 1) { sel = null; steps = []; return play(own[0], true); }
-    if (moves.some(m => m.from === s)) { sel = s === sel ? ($('touch').checked ? s : null) : s; steps = []; render(); }
+    if (moves.some(m => m.from === s)) { sel = s === sel ? null : s; steps = []; render(); }
     else { sel = null; render(); flash(moves[0].caps.length ? 'That piece cannot move: the maximum capture (' + moves[0].caps.length + ') is compulsory.' : 'That piece has no legal move.'); }
   } else if (sel !== null) { sel = null; render(); }
 }
@@ -1252,7 +1247,17 @@ $('level').value = 2;
 $('new').onclick = () => newGame();
 $('mode').onchange = () => { const chosen = $('mode').value; if (review) { closeReview(); $('mode').value = chosen; } cancelAI(); if (humanSide()) $('flip').checked = humanSide() === -1; sel = null; steps = []; render(); maybeAI(); };
 $('level').onchange = () => { showPlayers(); if (busy) { cancelAI(); render(); maybeAI(); } };
-['numbers','flip','help','touch','diag'].forEach(id => $(id).onchange = render);
+['numbers','diag'].forEach(id => $(id).onchange = render);
+let ownFlip = null;          // how your own board was turned before a game was opened
+$('flip').onchange = () => {
+  if (review && !isStudent()) {                 // remembered in the game, so the student sees the same side
+    const g = games[review.index], on = $('flip').checked;
+    g.header = [g.header.replace(/\n?\[Flip "[^"]*"\]/g, '').trim(), on ? '[Flip "1"]' : ''].filter(Boolean).join('\n');
+    if (on) g.tags.Flip = '1'; else delete g.tags.Flip;
+    storeGames();
+  }
+  render();
+};
 $('undo').onclick = () => {
   cancelAI();
   do {
@@ -1328,10 +1333,13 @@ function readComment(node, item) {
   for (const [, list] of item.matchAll(/\[%cal\s+([^\]]*)\]/g))
     for (const [, c, from, to] of list.matchAll(/([GRYB])(\d\d)(\d\d)/g))
       if (RC[from - 1] && RC[to - 1]) addArrow(node, {colour: CODE_COLOUR[c], from: RC[from - 1].slice(), to: RC[to - 1].slice()});
+  for (const [, list] of item.matchAll(/\[%csl\s+([^\]]*)\]/g))
+    for (const [, c, at] of list.matchAll(/([GRYB])(\d\d)/g))
+      if (RC[at - 1]) addArrow(node, {colour: CODE_COLOUR[c], from: RC[at - 1].slice(), to: RC[at - 1].slice()});
   for (const [, list] of item.matchAll(/\[%arrows\s+([^\]]*)\]/g))
     for (const [, c, a, b, d, e] of list.matchAll(/([GRYB])(\d)(\d)(\d)(\d)/g))
       if (isDark([+a, +b]) && isDark([+d, +e])) addArrow(node, {colour: CODE_COLOUR[c], from: [+a, +b], to: [+d, +e]});
-  const words = item.slice(1, -1).replace(/\[%(?:cal|arrows)\b[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  const words = item.slice(1, -1).replace(/\[%(?:cal|csl|arrows)\b[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
   if (words && !node.comment.includes(words)) node.comment = (node.comment + ' ' + words).trim();
 }
 function mainLine(root) { const out = []; for (let n = root.children[0]; n; n = n.children[0]) out.push(n); return out; }
@@ -1368,8 +1376,10 @@ function noteOf(node, all) {
   if (all) extra = node.answer || (node.mine && !node.parent?.mine ? node.mine + ':' : '');
   const words = [node.comment, extra].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const number = ([r, c]) => String(SQ[r][c] + 1).padStart(2, '0');
-  const cal = node.arrows.length ? '[%cal ' + node.arrows.map(a => COLOUR_CODE[a.colour] + number(a.from) + number(a.to)).join(',') + ']' : '';
-  const inside = [words, cal].filter(Boolean).join(' ');
+  const marks = (tag, list) => list.length ? '[%' + tag + ' ' + list.join(',') + ']' : '';
+  const cal = marks('cal', node.arrows.filter(a => !sameSquare(a.from, a.to)).map(a => COLOUR_CODE[a.colour] + number(a.from) + number(a.to)));
+  const csl = marks('csl', node.arrows.filter(a => sameSquare(a.from, a.to)).map(a => COLOUR_CODE[a.colour] + number(a.from)));
+  const inside = [words, csl, cal].filter(Boolean).join(' ');
   return inside ? '{' + inside + '}' : '';
 }
 function writeGame(g, all) {
@@ -1565,6 +1575,7 @@ function showTree(box) {
 function closeReview() {
   if (!review) return;
   $('mode').value = review.mode; review = null;
+  if (ownFlip !== null) { $('flip').checked = ownFlip; ownFlip = null; }
   $('nav').hidden = true; $('clearNotes').hidden = true; $('comment').hidden = true; $('answer').hidden = true; listGames();
 }
 /* The explanation box for a saved game holds lines only: moves that beat the one just played by 0.2
@@ -1575,6 +1586,8 @@ function showNote(n, last) {
   const say = t => { const e = document.createElement('p'); e.textContent = t; box.appendChild(e); return e; };
   const note = l => notation(l.move, legalMoves(l.board, l.side));
   const moves = n?.moves, think = n?.think;
+  engineArrow = think?.line.length ? {spot: G.history.join(), move: think.line[0].move} : null;
+  queueMicrotask(drawArrows);
   const played = moves?.list.find(x => x.played);
   if (last && played) {
     const gain = x => (calibrate(x.score) - calibrate(played.score)) / 100;
@@ -1720,7 +1733,8 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') { e.preventDefault(); stepBack(); }
   if (e.key === 'ArrowRight') { e.preventDefault(); stepOn(); }
 });
-/* ----- arrows: drag with the right mouse button (green; with Ctrl red; with Alt yellow) ----- */
+/* ----- arrows (drag) and circles (click) with the right mouse button: green; with Ctrl red; with Alt yellow -----
+   A circle is stored as an arrow that starts and ends on the same square. */
 const ARROW_COLOURS = {green: '#22c55e', red: '#ef4444', yellow: '#facc15', blue: '#3b82f6'};
 let altDrawing = false;
 let arrows = [], drawing = null;   // each arrow: {from: [row, col], to: [row, col]} in board coordinates
@@ -1731,6 +1745,8 @@ arrowLayer.setAttribute('aria-hidden', 'true');
 /* arrows belong to one spot in the game: they vanish after the next move and return if you go back */
 const arrowSpots = new Map();
 let arrowSpot = null;
+/* the engine's proposal is a hollow arrow: it is never saved, shared or sent, and a student has none */
+let engineArrow = null;
 /* ----- arrows inside game files -----
    Same notation as Lidraughts: a comment after the move such as {[%cal G3732,R3328]} - colour
    (G green, R red, Y yellow, B blue), start square, end square, two digits each.
@@ -1740,6 +1756,15 @@ const CODE_COLOUR = {G: 'green', R: 'red', Y: 'yellow', B: 'blue'};
 /* arrows drawn on a saved game are kept with it */
 function keepArrows() { if (review) storeGames(); }
 
+function hollowArrow([x1, y1], [x2, y2]) {
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  if (!len) return '';
+  const ux = (x2 - x1) / len, uy = (y2 - y1) / len, neck = len - .36;
+  const at = (along, side) => (x1 + ux * along - uy * side) + ',' + (y1 + uy * along + ux * side);
+  const points = [at(0, .085), at(neck, .085), at(neck, .23), at(len, 0), at(neck, -.23), at(neck, -.085), at(0, -.085)].join(' ');
+  return '<g class="engine" fill="none" stroke-linejoin="round"><polygon points="' + points + '" stroke="#10222c" stroke-width=".085"/>' +
+    '<polygon points="' + points + '" stroke="#6fd0ff" stroke-width=".045"/></g>';
+}
 function forgetArrows() { arrowSpots.clear(); arrowSpot = null; arrows = []; drawing = null; }
 function drawArrows() {
   const key = G.history.join();
@@ -1751,9 +1776,10 @@ function drawArrows() {
   }
   const flip = $('flip').checked;
   const centre = ([r, c]) => [(flip ? 9 - c : c) + .5, (flip ? 9 - r : r) + .5];
-  arrowLayer.innerHTML = arrows.concat(drawing ? [drawing] : []).map(a => {
+  const proposal = isStudent() || edit ? null : review ? (engineArrow?.spot === key ? engineArrow.move : null) : hint;
+  arrowLayer.innerHTML = (proposal ? hollowArrow(centre(RC[proposal.from]), centre(RC[proposal.to])) : '') + arrows.concat(drawing ? [drawing] : []).map(a => {
     const [x1, y1] = centre(a.from), [x2, y2] = centre(a.to), len = Math.hypot(x2 - x1, y2 - y1);
-    if (!len) return '';
+    if (!len) return '<circle cx="' + x1 + '" cy="' + y1 + '" r=".43" fill="none" opacity=".9" stroke="' + ARROW_COLOURS[a.colour] + '" stroke-width=".09"/>';
     const ux = (x2 - x1) / len, uy = (y2 - y1) / len, bx = x2 - ux * .34, by = y2 - uy * .34;
     const colour = ARROW_COLOURS[a.colour];
     return '<g opacity=".82" fill="' + colour + '"><line x1="' + x1 + '" y1="' + y1 + '" x2="' + bx + '" y2="' + by + '" stroke="' + colour + '" stroke-width=".11" stroke-linecap="round"/>' +
@@ -1783,9 +1809,9 @@ addEventListener('pointermove', e => {
 addEventListener('pointerup', e => {
   if (!drawing || e.button !== 2) return;
   const a = drawing, s = squareAt(e); drawing = null;
-  if (isDark(s) && !sameSquare(a.from, s)) {
+  if (isDark(s)) {
     const i = arrows.findIndex(x => sameSquare(x.from, a.from) && sameSquare(x.to, s));
-    /* same colour again removes the arrow; another colour repaints it */
+    /* a click marks the square, a drag draws an arrow; the same colour again removes it, another repaints it */
     const same = i >= 0 && arrows[i].colour === a.colour;
     if (i >= 0) arrows.splice(i, 1);
     if (!same) arrows.push({from: a.from, to: s, colour: a.colour});
@@ -1857,6 +1883,8 @@ openGame = index => {
     games[index] = {...parseGame(old.source), source: old.source, id: old.id, notes: old.notes};
     applyNotes(games[index].root, old.notes, myName());
   }
+  if (ownFlip === null) ownFlip = $('flip').checked;
+  $('flip').checked = games[index].tags.Flip === '1';
   ownOpen(index); showShare();
   if (isTeacher()) loadAnswers(games[index]).then(() => { if (games[index]) seeGame(games[index]); });
   else seeGame(games[index]);
@@ -2086,14 +2114,14 @@ function snapshot() {
     pdn = writeGame({header, tags: {}, start: [G.startBoard, G.startSide], root, mainLength: path.length});
   }
   /* without "Show him my text" only the arrows are left of the notes */
-  if (!$('showText').checked) pdn = pdn.replace(/\{[^}]*\}\s*/g, c => { const cal = c.match(/\[%cal[^\]]*\]/); return cal ? '{' + cal[0] + '} ' : ''; });
-  return {pdn, path: path.map(m => ({from: m.from, to: m.to, caps: m.caps})), move: $('mayMove').checked};
+  if (!$('showText').checked) pdn = pdn.replace(/\{[^}]*\}\s*/g, c => { const marks = c.match(/\[%c(?:al|sl)[^\]]*\]/g); return marks ? '{' + marks.join(' ') + '} ' : ''; });
+  return {pdn, path: path.map(m => ({from: m.from, to: m.to, caps: m.caps})), move: $('mayMove').checked, flip: $('flip').checked};
 }
 setInterval(() => {
   if (!isTeacher() || !lesson || !link.joined) return;
   const s = snapshot();
   if (!s) return;
-  const text = JSON.stringify([s.pdn, s.path, s.move]);
+  const text = JSON.stringify([s.pdn, s.path, s.move, s.flip]);
   if (text !== lesson.sent) { lesson.sent = text; say('state', s); }
 }, 300);
 
@@ -2122,11 +2150,12 @@ function hear(event, data) {
 
 /* ----- student's side ----- */
 function showLessonPosition(s) {
-  if (!lesson) { closeReview(); lesson = {on: true, own: games}; $('chatLog').innerHTML = ''; }
+  if (!lesson) { closeReview(); lesson = {on: true, own: games, ownFlip: $('flip').checked}; $('chatLog').innerHTML = ''; }
   $('chatBox').hidden = false; document.body.classList.add('lesson');
   lesson.move = s.move;
   const g = parseGame(s.pdn);
   games = [g];
+  if (s.flip !== lesson.flip) $('flip').checked = lesson.flip = !!s.flip;
   ownOpen(0);
   let node = g.root;
   for (const m of s.path) node = node.children.find(c => sameMove(c.move, m)) || node;
@@ -2136,7 +2165,7 @@ function showLessonPosition(s) {
 }
 function leaveLesson() {
   if (!lesson) return;
-  closeReview(); games = lesson.own; lesson = null;
+  closeReview(); games = lesson.own; $('flip').checked = lesson.ownFlip; lesson = null;
   $('chatBox').hidden = true; document.body.classList.remove('lesson');
   listGames(); newGame(); cloudMsg('The lesson has ended.');
   checkForNews();
@@ -2521,7 +2550,7 @@ async function checkForNews() {
         if (i < 0) { closeReview(); newGame(); }
         else {
           review.index = i;
-          if (open.source !== shown) refreshOpen(i);
+          if (open.source !== shown) refreshOpen(i, /\[Flip "1"\]/.test(shown) ? '1' : '');
         }
       }
       listGames();
@@ -2531,10 +2560,11 @@ async function checkForNews() {
   finally { checking = false; if (again) { again = false; checkForNews(); } }
 }
 /* the student's open game, redrawn at the same position with the cursor left where it was */
-function refreshOpen(i) {
+function refreshOpen(i, turned) {
   const path = pathTo(review.node), box = $('answer'), typing = document.activeElement === box,
-        from = box.selectionStart, to = box.selectionEnd;
+        from = box.selectionStart, to = box.selectionEnd, own = $('flip').checked;
   openGame(i);
+  if ((games[i].tags.Flip === '1') === (turned === '1')) $('flip').checked = own;
   let node = games[review.index].root;
   for (const m of path) node = node.children.find(c => sameMove(c.move, m)) || node;
   goNode(node);
