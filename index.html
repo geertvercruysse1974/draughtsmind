@@ -212,7 +212,7 @@ body.lesson #nav,body.lesson #period{display:none}
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 73</footer>
+<footer>Version 74</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -2388,7 +2388,7 @@ function seeGame(game) {
   showNews();
 }
 
-/* fetch quietly; the open game is left as it is */
+/* fetch, and bring the open game up to date at once; news about other games waits as a notice */
 let checking = false, again = false;
 async function checkForNews() {
   if (!session || document.hidden || (lesson && isStudent())) return;
@@ -2396,12 +2396,22 @@ async function checkForNews() {
   checking = true;
   try {
     if (isTeacher()) {
+      const mine = rows => JSON.stringify(rows.filter(a => review && a.game_id === links[identity(games[review.index])]?.id)
+                                              .map(a => [a.student_id, a.notes]).sort());
+      const before = mine(answers);
       answers = await api('answers?select=game_id,student_id,notes,updated_at');
-      listGames();
+      const open = review && games[review.index];
+      if (open && mine(answers) !== before) {
+        const came = answers.filter(a => a.game_id === links[identity(open)]?.id)
+          .map(a => describe(open, answerEntries(a), readStore(seenKey(), {})['a:' + a.game_id + ':' + a.student_id] || {}))
+          .find(Boolean);
+        layAnswers(open); seeGame(open); showShare();
+        if (came) flash('From your student, ' + came.text);
+      } else listGames();
     } else {
       const rows = await api('games?select=id,pdn,updated_at');
       if (lesson || !isStudent()) return;
-      const open = review && games[review.index];
+      const open = review && games[review.index], shown = open?.source;
       games = rows.map(r => {
         const old = games.find(x => x.id === r.id);
         if (old && old === open) return Object.assign(old, {source: r.pdn, updated: r.updated_at});
@@ -2409,13 +2419,28 @@ async function checkForNews() {
       }).sort((a, c) => when(c).localeCompare(when(a)));
       if (open) {
         const i = games.indexOf(open);
-        if (i < 0) { closeReview(); newGame(); } else review.index = i;
+        if (i < 0) { closeReview(); newGame(); }
+        else {
+          review.index = i;
+          if (open.source !== shown) refreshOpen(i);
+        }
       }
       listGames();
     }
     showNews();
   } catch (e) { cloudMsg('Could not check for news: ' + e.message); }
   finally { checking = false; if (again) { again = false; checkForNews(); } }
+}
+/* the student's open game, redrawn at the same position with the cursor left where it was */
+function refreshOpen(i) {
+  const path = pathTo(review.node), box = $('answer'), typing = document.activeElement === box,
+        from = box.selectionStart, to = box.selectionEnd;
+  openGame(i);
+  let node = games[review.index].root;
+  for (const m of path) node = node.children.find(c => sameMove(c.move, m)) || node;
+  goNode(node);
+  if (typing) { box.focus(); box.setSelectionRange(from, to); }
+  flash('Updated by your teacher.');
 }
 document.addEventListener('visibilitychange', checkForNews);
 setInterval(checkForNews, 30000);          // in case a signal was lost: only the notice changes
