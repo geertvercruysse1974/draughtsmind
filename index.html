@@ -105,6 +105,7 @@ body.student aside section:not(#gamesBox):not(#settings):not(#chatBox),
 body.student aside label:has(#mode),body.student aside label:has(#level),body.student aside label:has(#help),
 body.student aside label:has(#touch),body.student aside label:has(#diag){display:none}
 body.student #comment:placeholder-shown{display:none}
+body.student #deleteGame{display:none}
 #chatBox[hidden],#lessonBox[hidden]{display:none}
 #chatLog{height:180px;overflow:auto;margin:8px 0;font-size:14px;overflow-wrap:anywhere}#chatLog p{margin:0 0 4px}
 #chatForm{display:flex;gap:6px}#chatText{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--bg);border:1px solid #777;border-radius:8px;padding:6px 8px}
@@ -140,7 +141,7 @@ body.lesson #nav,body.lesson #period{display:none}
     <button id="pasteBtn">Paste game</button>
     <div id="nav" hidden>
       <div class="row"><button id="first" aria-label="Start">⏮</button><button id="prev" aria-label="Previous move">◀</button>
-        <button id="next" aria-label="Next move">▶</button><button id="lastMove" aria-label="End">⏭</button><button id="saveGame">Save file</button><button id="dropLine">Delete from here</button><button id="exitReview">Close game</button></div>
+        <button id="next" aria-label="Next move">▶</button><button id="lastMove" aria-label="End">⏭</button><button id="saveGame">Save file</button><button id="dropLine">Delete from here</button><button id="exitReview">Close game</button><button id="deleteGame">Delete game</button></div>
       <div id="ply"></div>
     </div>
     <textarea id="comment" rows="4" hidden aria-label="Your comment on this move"></textarea>
@@ -213,7 +214,7 @@ body.lesson #nav,body.lesson #period{display:none}
   <div id="gameList"></div>
 </section>
 </main>
-<footer><label><input type="checkbox" id="sound"> Move sound</label> · Version 78</footer>
+<footer><label><input type="checkbox" id="sound"> Move sound</label> · Version 79</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -2167,6 +2168,34 @@ function stopLesson() {
   $('chatBox').hidden = true; $('lessonStart').textContent = 'Start lesson'; $('lessonWith').disabled = false; lessonNote('');
   checkForNews();
 }
+/* delete the open game, here and online: the button has to be clicked twice */
+let deleteAsked = null, deleteTimer = null;
+$('deleteGame').onclick = async () => {
+  const button = $('deleteGame'), game = review && games[review.index];
+  if (!game || isStudent()) return;
+  const reset = () => { deleteAsked = null; button.textContent = 'Delete game'; };
+  if (deleteAsked !== game) {
+    deleteAsked = game; button.textContent = 'Click again to delete';
+    clearTimeout(deleteTimer); deleteTimer = setTimeout(reset, 4000);
+    return;
+  }
+  clearTimeout(deleteTimer); reset();
+  const key = identity(game), link = links[key];
+  if (link) {
+    if (!session) return cloudMsg('This game is also online: log in first, then delete it.');
+    clearTimeout(saveTimer); await saving;
+    const told = shares.filter(s => s.game_id === link.id).map(s => s.student_id);
+    try { await api('games?id=eq.' + link.id, 'DELETE'); }
+    catch (e) { return cloudMsg('Not deleted: ' + e.message); }
+    shares = shares.filter(s => s.game_id !== link.id); answers = answers.filter(a => a.game_id !== link.id);
+    delete links[key]; writeStore('draughts-cloud', links);
+    told.forEach(id => channels.get(id)?.send('news', {}));
+  }
+  const i = games.indexOf(game);
+  if (i < 0) return;
+  newGame(); games.splice(i, 1); ownStore(); listGames(); showNews();
+  cloudMsg('Game deleted.');
+};
 $('lessonStart').onclick = () => {
   if (lesson) return stopLesson();
   lesson = {student: students.find(s => s.id === $('lessonWith').value), sent: ''};
