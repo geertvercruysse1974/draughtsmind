@@ -212,7 +212,7 @@ body.lesson #nav,body.lesson #period{display:none}
   <div id="gameList"></div>
 </section>
 </main>
-<footer><label><input type="checkbox" id="sound"> Move sound</label> · Version 75</footer>
+<footer><label><input type="checkbox" id="sound"> Move sound</label> · Version 76</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -784,13 +784,26 @@ const unlockSound = () => {          // browsers allow sound only after the firs
 };
 addEventListener('pointerdown', unlockSound, true);
 addEventListener('keydown', unlockSound, true);
+/* a piece set down on a wooden board: a few short, low resonances and a very brief contact noise */
+let wood = null;
+function woodSound(rate) {
+  const buffer = audio.createBuffer(1, Math.floor(rate * 0.18), rate), data = buffer.getChannelData(0);
+  const modes = [[190, 0.55, 0.030], [430, 0.40, 0.018], [960, 0.22, 0.010], [1750, 0.08, 0.006]];   // Hz, strength, fade in seconds
+  let soft = 0;
+  for (let i = 0; i < data.length; i++) {
+    const t = i / rate;
+    soft += 0.25 * ((Math.random() * 2 - 1) - soft);
+    let v = soft * 0.9 * Math.exp(-t / 0.003);
+    for (const [hz, level, fade] of modes) v += level * Math.sin(2 * Math.PI * hz * t) * Math.exp(-t / fade);
+    data[i] = v * Math.min(1, t / 0.0008) * 0.7;
+  }
+  return buffer;
+}
 function playClick() {
   if (!$('sound').checked || audio?.state !== 'running') return;
-  const length = Math.floor(audio.sampleRate * 0.06), buffer = audio.createBuffer(1, length, audio.sampleRate), data = buffer.getChannelData(0);
-  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (length / 8));
-  const source = audio.createBufferSource(), tone = audio.createBiquadFilter(), volume = audio.createGain();
-  source.buffer = buffer; tone.type = 'bandpass'; tone.frequency.value = 1100; tone.Q.value = 1.2; volume.gain.value = 0.9;
-  source.connect(tone).connect(volume).connect(audio.destination);
+  const source = audio.createBufferSource();
+  source.buffer = wood = wood || woodSound(audio.sampleRate);
+  source.connect(audio.destination);
   source.start();
 }
 /* the moves that led to the position on the board */
@@ -811,7 +824,7 @@ function listenForMove() {
   }, 30);
 }
 $('sound').checked = localStorage.getItem('draughts-sound') !== 'off';
-$('sound').onchange = () => { localStorage.setItem('draughts-sound', $('sound').checked ? 'on' : 'off'); unlockSound(); };
+$('sound').onchange = () => { localStorage.setItem('draughts-sound', $('sound').checked ? 'on' : 'off'); unlockSound(); setTimeout(playClick, 60); };     // ticking it lets you hear it
 
 function render() {
   listenForMove();
@@ -2119,7 +2132,7 @@ reviewMove = m => {
   if (!lesson || !isStudent()) {
     const node = review.node, fresh = !node.children.some(c => sameMove(c.move, m)), child = childFor(node, m);
     if (fresh && isStudent()) child.mine = myName();
-    if (fresh && isTeacher()) adopt(node);
+    if (isTeacher() && (fresh || child.mine)) adopt(fresh ? node : child);   // playing his move yourself makes it yours too
     storeGames(); goNode(child); return;
   }
   if (lesson.move) say('move', {from: m.from, to: m.to, caps: m.caps, at: posKey(G.board, G.side)});
