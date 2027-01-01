@@ -212,7 +212,7 @@ body.lesson #nav,body.lesson #period{display:none}
   <div id="gameList"></div>
 </section>
 </main>
-<footer>Version 74</footer>
+<footer><label><input type="checkbox" id="sound"> Move sound</label> · Version 75</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -777,7 +777,44 @@ function showPlayers() {
   }
 }
 
+/* ----- a short wooden click each time the game goes forward, whoever made the move ----- */
+let audio = null, heard = null, soundTimer = null;
+const unlockSound = () => {          // browsers allow sound only after the first click or key on the page
+  try { audio = audio || new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch (e) {}
+};
+addEventListener('pointerdown', unlockSound, true);
+addEventListener('keydown', unlockSound, true);
+function playClick() {
+  if (!$('sound').checked || audio?.state !== 'running') return;
+  const length = Math.floor(audio.sampleRate * 0.06), buffer = audio.createBuffer(1, length, audio.sampleRate), data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (length / 8));
+  const source = audio.createBufferSource(), tone = audio.createBiquadFilter(), volume = audio.createGain();
+  source.buffer = buffer; tone.type = 'bandpass'; tone.frequency.value = 1100; tone.Q.value = 1.2; volume.gain.value = 0.9;
+  source.connect(tone).connect(volume).connect(audio.destination);
+  source.start();
+}
+/* the moves that led to the position on the board */
+function lineNow() {
+  if (!review) return ['live', ...G.history];
+  const g = games[review.index], moves = [];
+  for (let n = review.node; n.parent; n = n.parent) moves.unshift([n.move.from, n.move.to, ...n.move.caps].join('-'));
+  return ['game', g.start[1], g.tags.White, g.tags.Black, g.tags.Date, ...moves];
+}
+/* waits until the board has settled, so a position rebuilt in several steps counts once */
+function listenForMove() {
+  clearTimeout(soundTimer);
+  soundTimer = setTimeout(() => {
+    if (edit) { heard = null; return; }
+    const line = lineNow(), forward = heard && line.length > heard.length && heard.every((x, i) => x === line[i]);
+    heard = line;
+    if (forward) playClick();
+  }, 30);
+}
+$('sound').checked = localStorage.getItem('draughts-sound') !== 'off';
+$('sound').onchange = () => { localStorage.setItem('draughts-sound', $('sound').checked ? 'on' : 'off'); unlockSound(); };
+
 function render() {
+  listenForMove();
   showPlayers();
   queueMicrotask(() => { $('board').appendChild(arrowLayer); drawArrows(); });
   const el = $('board'); el.innerHTML = '';
