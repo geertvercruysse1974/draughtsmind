@@ -213,7 +213,7 @@ body.lesson #nav,body.lesson #period{display:none}
   <div id="gameList"></div>
 </section>
 </main>
-<footer><label><input type="checkbox" id="sound"> Move sound</label> · Version 77</footer>
+<footer><label><input type="checkbox" id="sound"> Move sound</label> · Version 78</footer>
 <script id="engine">
 /* ===== Rules engine + minimax (shared by the page and the AI worker) =====
    Squares are 0..49 (official number = index + 1). Black starts on 1-20, White on 31-50.
@@ -2306,6 +2306,15 @@ async function loadAnswers(game) {
   } catch (e) { return cloudMsg('Answers could not be read (has answers.sql been run?): ' + e.message); }
   layAnswers(game);
 }
+const laidSignature = game => JSON.stringify(answers.filter(a => a.game_id === links[identity(game)]?.id)
+  .map(a => [a.student_id, a.notes]).sort((a, c) => a[0].localeCompare(c[0])));
+/* scroll the Moves box so that text which has just come in can be seen */
+function showInList(text) {
+  const box = $('moves'), found = [...box.querySelectorAll('.words')].find(e => e.textContent.includes(text));
+  if (!found) return;
+  const view = box.getBoundingClientRect(), at = found.getBoundingClientRect();
+  if (at.top < view.top || at.bottom > view.bottom) box.scrollTop += at.top - view.top - 40;
+}
 function layAnswers(game) {
   const id = links[identity(game)]?.id;
   if (!id || !review || games[review.index] !== game) return;
@@ -2318,6 +2327,7 @@ function layAnswers(game) {
   for (const m of path) node = node.children.find(c => sameMove(c.move, m)) || node;
   if (node !== review.node) goNode(node);
   else { $('moves').innerHTML = ''; showTree($('moves')); }
+  game.laid = laidSignature(game);
   listGames();
 }
 function showAnswerNote(box) {
@@ -2418,7 +2428,7 @@ function showNews() {
   if (isTeacher()) {
     for (const a of answers) {
       const game = games.find(g => links[identity(g)]?.id === a.game_id);
-      if (!game) continue;
+      if (!game || (review && games[review.index] === game)) continue;          // the open game updates itself
       const item = describe(game, answerEntries(a), seen['a:' + a.game_id + ':' + a.student_id] || {});
       const who = (students.find(s => s.id === a.student_id)?.email || 'student').split('@')[0];
       if (item) add(who + ' · ' + item.text + ' · ' + pairing(game), () => openNews(game, item.path));
@@ -2458,18 +2468,16 @@ async function checkForNews() {
   checking = true;
   try {
     if (isTeacher()) {
-      const mine = rows => JSON.stringify(rows.filter(a => review && a.game_id === links[identity(games[review.index])]?.id)
-                                              .map(a => [a.student_id, a.notes]).sort());
-      const before = mine(answers);
+      const before = JSON.stringify(answers.map(x => [x.game_id, x.student_id, x.notes]));
       answers = await api('answers?select=game_id,student_id,notes,updated_at');
       const open = review && games[review.index];
-      if (open && mine(answers) !== before) {
-        const came = answers.filter(a => a.game_id === links[identity(open)]?.id)
-          .map(a => describe(open, answerEntries(a), readStore(seenKey(), {})['a:' + a.game_id + ':' + a.student_id] || {}))
-          .find(Boolean);
+      /* compare with what is on the screen, not with what was fetched last */
+      if (open && links[identity(open)] && laidSignature(open) !== open.laid) {
+        const old = new Set(JSON.parse(open.laid || '[]').flatMap(x => x[1].map(n => n.text)));
+        const fresh = JSON.parse(laidSignature(open)).flatMap(x => x[1].map(n => n.text)).filter(t => t && !old.has(t));
         layAnswers(open); seeGame(open); showShare();
-        if (came) flash('From your student, ' + came.text);
-      } else listGames();
+        if (fresh.length) showInList(fresh[0]);
+      } else if (JSON.stringify(answers.map(x => [x.game_id, x.student_id, x.notes])) !== before) { listGames(); showNews(); }
     } else {
       const rows = await api('games?select=id,pdn,updated_at');
       if (lesson || !isStudent()) return;
@@ -2505,7 +2513,9 @@ function refreshOpen(i) {
   flash('Updated by your teacher.');
 }
 document.addEventListener('visibilitychange', checkForNews);
-setInterval(checkForNews, 30000);          // in case a signal was lost: only the notice changes
+/* in case a signal is lost: look every few seconds while a game is open, otherwise twice a minute */
+let ticks = 0;
+setInterval(() => { if (++ticks % 8 === 0 || review) checkForNews(); }, 4000);
 addEventListener('pagehide', () => { if (isTeacher() && lesson) say('end'); });
 addEventListener('focus', checkForNews);
 listGames();
